@@ -77,6 +77,16 @@ export default function FibSnapshotChart({
   const rangeRef = useRef({ min: Infinity, max: -Infinity });
   const [pick, setPick] = useState<PickMode>(null);
   const [dragging, setDragging] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Close the "Adjust lines" menu on any click outside it.
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenu(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [menu]);
 
   pickRef.current = pick;
 
@@ -174,18 +184,18 @@ export default function FibSnapshotChart({
     linesRef.current.forEach((l) => series.removePriceLine(l));
     linesRef.current = [];
     const { up, levels, extensions } = levelsFor(a);
-    const add = (price: number, color: string, title: string, style: LineStyle, width: 1 | 2 = 1) =>
+    const add = (price: number, color: string, title: string, style: LineStyle, width: 1 | 2 = 1, axis = true) =>
       linesRef.current.push(series.createPriceLine({ price, color, lineWidth: width, lineStyle: style,
-        axisLabelVisible: true, title }));
+        axisLabelVisible: axis, title }));
 
     for (const l of levels) {
-      if (l.ratio === 0) add(l.price, COLORS.swing, up ? "Swing high" : "Swing low", LineStyle.Solid, 2);
-      else if (l.ratio === 1) add(l.price, COLORS.swing, up ? "Swing low" : "Swing high", LineStyle.Solid, 2);
-      else if (l.ratio === 0.5 || l.ratio === 0.618) add(l.price, COLORS.golden, `${pctLabel(l.ratio)}`, LineStyle.Dashed);
+      // Swing start / end: no title (the drag handles already name them), price on the axis.
+      if (l.ratio === 0 || l.ratio === 1) add(l.price, COLORS.swing, "", LineStyle.Solid, 2);
+      else if (l.ratio === 0.5 || l.ratio === 0.618) add(l.price, COLORS.golden, pctLabel(l.ratio), LineStyle.Dashed);
       else if (l.ratio === 0.786) add(l.price, COLORS.stopZone, "78.6%", LineStyle.Dashed);
-      else add(l.price, COLORS.level, pctLabel(l.ratio), LineStyle.Dotted);
+      else add(l.price, COLORS.level, pctLabel(l.ratio), LineStyle.Dotted, 1, false); // minor levels: no axis tag
     }
-    extensions.forEach((x, i) => add(x.price, COLORS.target, `T${i + 2} ${pctLabel(x.ratio)}`, LineStyle.Dotted));
+    extensions.forEach((x, i) => add(x.price, COLORS.target, `T${i + 2}`, LineStyle.Dotted));
     if (withPlan && data.plan) {
       add(data.plan.entry, COLORS.entry, data.plan.entryType === "ZONE" ? "Planned entry" : "Entry", LineStyle.LargeDashed);
       add(data.plan.stop, COLORS.stopZone, "Stop", LineStyle.Solid);
@@ -285,31 +295,44 @@ export default function FibSnapshotChart({
   const userLines = data.impulse.source === "user";
 
   return (
-    <div className="flex flex-col gap-2">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <ToolButton active={pick === "start"} onClick={() => setPick(pick === "start" ? null : "start")}>
-          Move start to a candle
-        </ToolButton>
-        <ToolButton active={pick === "end"} onClick={() => setPick(pick === "end" ? null : "end")}>
-          Move end to a candle
-        </ToolButton>
-        <ToolButton onClick={onReset} disabled={!userLines || busy}>↺ Reset to auto</ToolButton>
-        <ToolButton onClick={saveImage}>⤓ Save image</ToolButton>
-        <span className={`ml-auto rounded px-2 py-0.5 ${userLines ? "bg-amber-500/15 text-amber-300" : "bg-slate-800 text-slate-400"}`}>
-          lines: {userLines ? "yours" : "auto"}
+    <div className="flex flex-1 flex-col gap-2">
+      {/* Toolbar: one quiet line */}
+      <div className="flex items-center gap-2 text-xs text-slate-500">
+        <span className="min-w-0 truncate">
+          {userLines
+            ? <>Your lines · <button onClick={onReset} disabled={busy}
+                className="text-slate-300 hover:text-white disabled:opacity-50">reset to auto</button></>
+            : "Lines found automatically · drag the handles to adjust"}
         </span>
+        <div className="ml-auto flex shrink-0 items-center">
+          <div ref={menuRef} className="relative">
+            <button type="button" onClick={() => setMenu(!menu)} aria-expanded={menu}
+              className="rounded px-2 py-1 text-slate-300 hover:bg-slate-800">
+              Adjust lines <span className="text-slate-500">▾</span>
+            </button>
+            {menu && (
+              <div role="menu" className="absolute right-0 top-8 z-20 w-56 rounded-lg border border-slate-800 bg-slate-900 py-1 shadow-card">
+                <MenuItem onClick={() => { setPick("start"); setMenu(false); }}>Move swing start to a candle</MenuItem>
+                <MenuItem onClick={() => { setPick("end"); setMenu(false); }}>Move swing end to a candle</MenuItem>
+                <MenuItem disabled={!userLines || busy} onClick={() => { onReset(); setMenu(false); }}>Reset to auto</MenuItem>
+              </div>
+            )}
+          </div>
+          <button type="button" onClick={saveImage} className="rounded px-2 py-1 text-slate-300 hover:bg-slate-800">
+            Save image
+          </button>
+        </div>
       </div>
       {pick && (
-        <p className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-amber-200">
-          Click the candle where the swing {pick} should be. Its {(pick === "start") === up ? "low" : "high"} is used.
-          <button className="ml-2 underline" onClick={() => setPick(null)}>Cancel</button>
+        <p className="flex items-center gap-2 border-l-2 border-amber-400/70 pl-2 text-xs text-slate-300">
+          Click the candle for the swing {pick}. Its {(pick === "start") === up ? "low" : "high"} is used.
+          <button className="text-slate-500 hover:text-slate-300" onClick={() => setPick(null)}>Cancel</button>
         </p>
       )}
 
       {/* Chart + overlay */}
-      <div ref={wrapRef} className={`relative h-[380px] overflow-hidden rounded-lg border border-slate-800 sm:h-[460px] ${pick ? "cursor-crosshair" : ""}`}>
-        <div ref={boxRef} className="h-full w-full" />
+      <div ref={wrapRef} className={`relative min-h-[380px] flex-1 overflow-hidden rounded-lg border border-slate-800 sm:min-h-[460px] ${pick ? "cursor-crosshair" : ""}`}>
+        <div ref={boxRef} className="absolute inset-0" />
         <div ref={bandRef} className="pointer-events-none absolute left-0 bg-amber-500/10" style={{ display: "none" }} />
         {(["start", "end"] as const).map((which) => {
           const isHigh = (which === "end") === up;
@@ -318,9 +341,10 @@ export default function FibSnapshotChart({
               onPointerDown={(e) => onPointerDown(which, e)} onPointerMove={onPointerMove}
               onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
               title="Drag up or down to move this end of the swing"
-              className="absolute left-2 z-10 hidden h-[22px] cursor-ns-resize touch-none select-none items-center gap-1 rounded-full border border-slate-300 bg-slate-900/90 px-2 text-[11px] font-medium text-slate-100 shadow-card hover:bg-slate-800">
-              <span aria-hidden>⇕</span>
-              Swing {which} · {isHigh ? "high" : "low"} <span data-price>{inr(liveRef.current[which].price)}</span>
+              aria-label={`Swing ${which} (${isHigh ? "high" : "low"}), drag to move`}
+              className="absolute left-2 z-10 hidden h-[22px] cursor-ns-resize touch-none select-none items-center gap-1.5 rounded-full border border-slate-600 bg-slate-900/90 px-2 text-[11px] text-slate-200 hover:border-slate-400">
+              <span aria-hidden className="text-slate-500">⇕</span>
+              {which === "start" ? "Start" : "End"} <span data-price className="tabular-nums">{inr(liveRef.current[which].price)}</span>
             </div>
           );
         })}
@@ -332,25 +356,20 @@ export default function FibSnapshotChart({
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-400">
-        <Legend color={COLORS.swing} label="Swing (start → end)" solid />
-        <Legend color={COLORS.golden} label="Golden zone 50–61.8%" band />
-        <Legend color={COLORS.level} label="23.6% / 38.2%" />
-        <Legend color={COLORS.stopZone} label="78.6% · Stop" />
-        <Legend color={COLORS.target} label="Targets (extensions)" />
-        <Legend color={COLORS.entry} label="Entry" />
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
+        <Legend color={COLORS.swing} label="Swing" solid />
+        <Legend color={COLORS.golden} label="Golden zone" band />
+        <Legend color={COLORS.target} label="Targets" />
+        <Legend color={COLORS.stopZone} label="Stop" solid />
       </div>
     </div>
   );
 }
 
-function ToolButton({ children, onClick, active, disabled }: {
-  children: React.ReactNode; onClick: () => void; active?: boolean; disabled?: boolean;
-}) {
+function MenuItem({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled}
-      className={`rounded px-2 py-1 font-medium transition disabled:opacity-40 ${
-        active ? "bg-amber-500/25 text-amber-200" : "bg-slate-800 text-slate-200 hover:bg-slate-700"}`}>
+    <button type="button" role="menuitem" onClick={onClick} disabled={disabled}
+      className="block w-full px-3 py-1.5 text-left text-xs text-slate-200 hover:bg-slate-800 disabled:text-slate-600 disabled:hover:bg-transparent">
       {children}
     </button>
   );
