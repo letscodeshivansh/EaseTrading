@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import InfoTip from "@/components/InfoTip";
 import type { FibAnalysis } from "@/lib/types";
 
 /**
- * The right-hand side of Fibonacci Analysis: the direction, the status, where price
- * sits in the Fibonacci levels, the trade plan, and the 6-point checklist.
+ * The right-hand side of Fibonacci Analysis, kept calm on purpose:
+ * one headline, a three-step progress line, a simple meter, the plan as a short list,
+ * and the checks (reasons hidden until asked for). Sections are separated by thin
+ * lines, not boxes.
  */
 
 export const TIPS = {
@@ -19,162 +22,172 @@ export const TIPS = {
   stop: "The price where the idea is proven wrong. Exit there, so one bad trade stays small.",
 } as const;
 
-const DIRECTION_STYLE: Record<string, string> = {
-  BULLISH: "border-up/40 bg-up/10 text-up",
-  BEARISH: "border-down/40 bg-down/10 text-down",
-  MIXED: "border-amber-500/40 bg-amber-500/10 text-amber-300",
-  NEUTRAL: "border-slate-600 bg-slate-800/60 text-slate-200",
+const DIRECTION: Record<string, { word: string; dot: string; text: string }> = {
+  BULLISH: { word: "Bullish", dot: "bg-up", text: "text-up" },
+  BEARISH: { word: "Bearish", dot: "bg-down", text: "text-down" },
+  MIXED: { word: "Mixed · against the bigger trend", dot: "bg-amber-400", text: "text-amber-300" },
+  NEUTRAL: { word: "No trade", dot: "bg-slate-500", text: "text-slate-300" },
 };
-const DIRECTION_WORD: Record<string, string> = {
-  BULLISH: "▲ Bullish", BEARISH: "▼ Bearish", MIXED: "◆ Mixed", NEUTRAL: "■ No trade",
-};
-const STATUS_WORD: Record<string, string> = {
-  WAIT_PULLBACK: "Waiting for a pullback",
-  IN_ZONE: "In the zone: waiting for confirmation",
+
+const TITLE: Record<string, string> = {
+  WAIT_PULLBACK: "Wait for a pullback",
+  IN_ZONE: "In the zone · wait for confirmation",
   CONFIRMED: "Setup confirmed",
-  MOVED_AWAY: "Bounce already started",
-  FAILED: "Setup failed",
+  MOVED_AWAY: "The bounce has already started",
+  FAILED: "The setup failed",
 };
-const STEPS = ["WAIT_PULLBACK", "IN_ZONE", "CONFIRMED"] as const;
+
+const STEPS = ["Pullback", "In zone", "Confirmed"];
+const STEP_AT: Record<string, number> = { WAIT_PULLBACK: 0, IN_ZONE: 1, CONFIRMED: 2 };
 
 export default function FibVerdict({ data }: { data: FibAnalysis }) {
-  const { verdict, plan, retracement: rt, impulse } = data;
-  const up = impulse.direction === "UP";
+  const { verdict, plan, retracement: rt } = data;
+  const dir = DIRECTION[verdict.direction] ?? DIRECTION.NEUTRAL;
+  const step = STEP_AT[verdict.status];
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Direction + status */}
-      <div className="space-y-2">
-        <div className={`inline-flex rounded-lg border px-3 py-1.5 text-sm font-bold ${DIRECTION_STYLE[verdict.direction]}`}>
-          {DIRECTION_WORD[verdict.direction]}
-        </div>
-        <h3 className="text-base font-semibold leading-snug text-slate-100">{verdict.headline}</h3>
-        <p className="text-sm text-slate-400">{verdict.statusText}</p>
-        <StatusSteps status={verdict.status} />
+    <div className="divide-y divide-slate-800/80">
+      {/* Headline */}
+      <div className="pb-5">
+        <p className={`flex items-center gap-2 text-xs font-medium ${dir.text}`}>
+          <span className={`h-2 w-2 rounded-full ${dir.dot}`} />
+          {dir.word}
+        </p>
+        <h3 className="mt-1.5 text-lg font-semibold text-slate-100">{TITLE[verdict.status]}</h3>
+        <p className="mt-1 text-sm leading-relaxed text-slate-400">{verdict.statusText}</p>
+        {step != null && <Progress at={step} />}
       </div>
 
       {/* Where price is */}
-      <Section title="Where price is" tip={TIPS.retracement}>
-        <RetraceMeter now={rt.now} deepest={rt.deepest} up={up} />
-        <p className="mt-1.5 text-xs text-slate-400">
-          Given back <b className="text-slate-200">{Math.max(0, rt.now * 100).toFixed(0)}%</b> of the move ·{" "}
-          {rt.zoneText}. Deepest so far {(rt.deepest * 100).toFixed(0)}%.
+      <div className="py-5">
+        <Label tip={TIPS.retracement}>Where price is</Label>
+        <Meter now={rt.now} />
+        <p className="mt-2 text-sm text-slate-400">
+          <span className="text-slate-200">{Math.max(0, Math.round(rt.now * 100))}%</span> of the move given back
+          {rt.deepest - rt.now > 0.05 && <> (deepest {Math.round(rt.deepest * 100)}%)</>}.
         </p>
-      </Section>
+      </div>
 
       {/* Plan */}
-      <Section title={plan ? `Plan · ${plan.side === "BUY" ? "Buy" : "Sell"}` : "Plan"} tip={TIPS.stop}>
+      <div className="py-5">
+        <Label tip={TIPS.stop}>{plan ? `Plan · ${plan.side === "BUY" ? "buy" : "sell"}` : "Plan"}</Label>
         {plan ? (
-          <div className="space-y-2">
-            <div className="grid grid-cols-2 gap-2">
-              <Cell label={plan.entryType === "NOW" ? "Entry · now" : plan.entryType === "TRIGGER" ? "Entry · on trigger" : "Entry · planned zone"}
-                value={inr(plan.entry)} />
-              <Cell label="Stop-loss" value={inr(plan.stop)} tone="text-down"
-                sub={plan.riskPct != null ? `risk ${plan.riskPct}%` : undefined} />
-            </div>
-            <div className="space-y-1">
-              {plan.targets.map((t) => (
-                <div key={t.label} className="flex items-center justify-between rounded border border-slate-800 px-2 py-1 text-xs">
-                  <span className="text-slate-400">{t.label}</span>
-                  <span className="tabular-nums">
-                    <span className="font-semibold text-sky-300">{inr(t.price)}</span>
-                    <span className={`ml-2 ${t.rr != null && t.rr >= 1 ? "text-slate-300" : "text-amber-300"}`}>
-                      {t.rr != null ? `${t.rr}×` : "—"}
+          <dl className="space-y-3 text-sm">
+            <Row label="Entry" value={inr(plan.entry)} note={entryNote(plan.entryType, plan.side)} />
+            <Row label="Stop-loss" value={inr(plan.stop)}
+              note={plan.riskPct != null ? `${plan.riskPct}% risk` : undefined} />
+            <div className="flex items-start justify-between gap-4">
+              <dt className="flex items-center text-slate-500">Targets<InfoTip text={TIPS.rr} align="left" /></dt>
+              <dd className="space-y-1 text-right">
+                {plan.targets.map((t) => (
+                  <div key={t.label} className="tabular-nums">
+                    <span className="text-slate-100">{inr(t.price)}</span>
+                    <span className={`ml-2 inline-block w-10 text-xs ${t.rr != null && t.rr < 1 ? "text-amber-300" : "text-slate-500"}`}>
+                      {t.rr != null ? `${t.rr.toFixed(1)}×` : ""}
                     </span>
-                  </span>
-                </div>
-              ))}
-              <p className="text-[10px] text-slate-500">× = reward : risk <InfoTip text={TIPS.rr} align="left" /></p>
+                  </div>
+                ))}
+              </dd>
             </div>
-            {plan.notes.map((n) => (
-              <p key={n} className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-xs text-amber-200">{n}</p>
-            ))}
-          </div>
+            {plan.notes.map((n) => <p key={n} className="text-xs leading-relaxed text-amber-200/90">{n}</p>)}
+          </dl>
         ) : (
-          <p className="text-sm text-slate-400">No trade right now. {verdict.statusText}</p>
+          <p className="text-sm text-slate-400">No trade right now.</p>
         )}
-      </Section>
+      </div>
 
-      {/* Checklist */}
-      <Section title={`Checklist · ${data.score.passed} of ${data.score.total}`}
-        tip="Six checks that make a Fibonacci setup stronger. More ticks = a better setup, not a sure thing.">
-        <ul className="space-y-1.5">
-          {data.checklist.map((c) => (
-            <li key={c.key} className="flex gap-2 text-xs">
-              <span className={`mt-px w-3 shrink-0 text-center font-bold ${
-                c.pass === true ? "text-up" : c.pass === false ? "text-down" : "text-slate-500"}`}>
-                {c.pass === true ? "✓" : c.pass === false ? "✗" : "–"}
-              </span>
-              <span>
-                <span className="text-slate-200">{c.label}</span>
-                {c.key === "confirmation" && <InfoTip text={TIPS.confirmation} align="left" />}
-                {c.key === "higherTimeframe" && <InfoTip text={TIPS.higher} align="left" />}
-                <span className="block text-slate-500">{c.detail}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Section>
+      {/* Checks */}
+      <Checks data={data} />
     </div>
   );
 }
 
-function StatusSteps({ status }: { status: string }) {
-  if (status === "FAILED" || status === "MOVED_AWAY") {
-    return <span className="inline-block rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">{STATUS_WORD[status]}</span>;
-  }
-  const at = STEPS.indexOf(status as (typeof STEPS)[number]);
+function entryNote(type: string, side: string) {
+  if (type === "NOW") return "at about the current price";
+  if (type === "TRIGGER") return `only if price breaks the last candle's ${side === "BUY" ? "high" : "low"}`;
+  return "if price pulls back to the golden zone";
+}
+
+/** Three dots on a line; the current step is white. */
+function Progress({ at }: { at: number }) {
   return (
-    <ol className="flex items-center gap-1 text-[10px] uppercase tracking-wide">
-      {["Pullback", "In zone", "Confirmed"].map((s, i) => (
-        <li key={s} className="flex items-center gap-1">
-          <span className={`rounded px-1.5 py-0.5 ${i < at ? "bg-slate-700 text-slate-300" : i === at ? "bg-brand text-black" : "bg-slate-900 text-slate-600"}`}>
+    <div className="mt-4 flex items-center gap-2 text-[11px]">
+      {STEPS.map((s, i) => (
+        <span key={s} className="flex items-center gap-2">
+          <span className={`flex items-center gap-1.5 ${i === at ? "text-slate-100" : i < at ? "text-slate-400" : "text-slate-600"}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${i === at ? "bg-white" : i < at ? "bg-slate-400" : "bg-slate-700"}`} />
             {s}
           </span>
-          {i < 2 && <span className="text-slate-700">›</span>}
-        </li>
+          {i < STEPS.length - 1 && <span className="h-px w-5 bg-slate-800" />}
+        </span>
       ))}
-    </ol>
+    </div>
   );
 }
 
-/** A bar from 0% (swing end) to 100% (swing start) with the zones and a marker for price. */
-function RetraceMeter({ now, deepest }: { now: number; deepest: number; up: boolean }) {
-  const clamp = (v: number) => Math.min(100, Math.max(0, v * 100));
+/** A thin bar from the swing end (0%) to the swing start (100%); only the golden zone is marked. */
+function Meter({ now }: { now: number }) {
+  const left = Math.min(100, Math.max(0, now * 100));
   return (
-    <div>
-      <div className="relative h-3 rounded bg-slate-800">
-        <div className="absolute inset-y-0 rounded-sm bg-slate-600/50" style={{ left: "38.2%", width: "11.8%" }} />
-        <div className="absolute inset-y-0 bg-amber-500/40" style={{ left: "50%", width: "11.8%" }} />
-        <div className="absolute inset-y-0 bg-slate-600/50" style={{ left: "61.8%", width: "16.8%" }} />
-        <div className="absolute inset-y-0 bg-down/30" style={{ left: "78.6%", right: 0 }} />
-        <div className="absolute -top-0.5 h-4 w-px bg-slate-400" style={{ left: `${clamp(deepest)}%` }} title="Deepest pullback" />
-        <div className="absolute -top-1 h-5 w-1 -translate-x-1/2 rounded bg-white" style={{ left: `${clamp(now)}%` }} title="Price now" />
+    <div className="mt-3">
+      <div className="relative h-1.5 rounded-full bg-slate-800">
+        <div className="absolute inset-y-0 rounded-full bg-amber-500/50" style={{ left: "50%", width: "11.8%" }} />
+        <div className="absolute -top-[5px] h-4 w-1 -translate-x-1/2 rounded-full bg-white" style={{ left: `${left}%` }} />
       </div>
-      <div className="mt-1 flex justify-between text-[10px] text-slate-500">
-        <span>0% swing end</span><span>38.2</span><span className="text-amber-300">50–61.8</span><span>78.6</span><span>100% start</span>
+      <div className="relative mt-1.5 h-3 text-[10px] text-slate-600">
+        <span className="absolute left-0">swing end</span>
+        <span className="absolute -translate-x-1/2 text-amber-300/80" style={{ left: "55.9%" }}>golden zone</span>
+        <span className="absolute right-0">swing start</span>
       </div>
     </div>
   );
 }
 
-function Section({ title, tip, children }: { title: string; tip?: string; children: React.ReactNode }) {
+function Checks({ data }: { data: FibAnalysis }) {
+  const [open, setOpen] = useState(false);
   return (
-    <section>
-      <h4 className="mb-1.5 flex items-center text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-        {title}{tip && <InfoTip text={tip} align="left" />}
-      </h4>
-      {children}
-    </section>
+    <div className="pt-5">
+      <div className="flex items-center justify-between">
+        <Label tip="Six things that make a Fibonacci setup stronger. More ticks = a better setup, not a sure thing.">
+          Checks · {data.score.passed} of {data.score.total}
+        </Label>
+        <button onClick={() => setOpen(!open)} className="mb-3 text-xs text-slate-500 hover:text-slate-300">
+          {open ? "Hide why" : "Show why"}
+        </button>
+      </div>
+      <ul className="space-y-2 text-sm">
+        {data.checklist.map((c) => (
+          <li key={c.key} className="flex gap-2.5">
+            <span className={`mt-[3px] w-3 shrink-0 text-center text-xs ${c.pass === true ? "text-up" : "text-slate-600"}`}>
+              {c.pass === true ? "✓" : "○"}
+            </span>
+            <span>
+              <span className={c.pass === true ? "text-slate-200" : "text-slate-500"}>{c.label}</span>
+              {open && <span className="block text-xs text-slate-500">{c.detail}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
-function Cell({ label, value, tone, sub }: { label: string; value: string; tone?: string; sub?: string }) {
+function Label({ children, tip }: { children: React.ReactNode; tip?: string }) {
   return (
-    <div className="rounded border border-slate-800 px-2 py-1.5">
-      <div className="text-[10px] uppercase tracking-wide text-slate-500">{label}</div>
-      <div className={`tabular-nums font-semibold ${tone ?? "text-slate-100"}`}>{value}</div>
-      {sub && <div className="text-[10px] text-slate-500">{sub}</div>}
+    <h4 className="mb-3 flex items-center text-[11px] font-medium uppercase tracking-wider text-slate-500">
+      {children}{tip && <InfoTip text={tip} align="left" />}
+    </h4>
+  );
+}
+
+function Row({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <dt className="text-slate-500">{label}</dt>
+      <dd className="text-right">
+        <div className="tabular-nums text-slate-100">{value}</div>
+        {note && <div className="text-xs text-slate-500">{note}</div>}
+      </dd>
     </div>
   );
 }
