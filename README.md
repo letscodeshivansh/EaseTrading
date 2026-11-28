@@ -53,7 +53,12 @@ cd apps/web && npm install && npm run build && npm start
 # open http://localhost:3000
 ```
 
-Optional: `cd apps/analysis && pip install -r requirements.txt && uvicorn main:app --port 8000`
+Analysis service (needed for indicators, the verdict and Fibonacci Analysis; Python 3.12 via `uv`, behind a corporate proxy add `UV_NATIVE_TLS=1`):
+
+```bash
+cd apps/analysis && uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000
+```
 for indicators, the screener and AI analysis. Or run everything in Docker:
 `cd infra && docker compose --env-file ../.env up --build`.
 

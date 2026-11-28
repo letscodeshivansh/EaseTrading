@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import AnalysisCard from "@/components/AnalysisCard";
 import CandleChart from "@/components/CandleChart";
+import FibonacciAnalysis from "@/components/fibonacci/FibonacciAnalysis";
 import Header from "@/components/Header";
 import IndicatorPanel from "@/components/IndicatorPanel";
 import Stat from "@/components/Stat";
@@ -12,6 +13,12 @@ import { useLiveQuotes } from "@/hooks/useLiveQuotes";
 import { addToWatchlist, analyze, getIndicators, getStock, getWatchlist, removeFromWatchlist } from "@/lib/api";
 import { compact, inr, pct, signedInr, tone } from "@/lib/format";
 import { STRATEGIES, type Indicators, type StockDetail, type Verdict } from "@/lib/types";
+
+/** The trading-analysis methods, one tab each. More are added as each one proves itself. */
+const METHODS = [
+  { key: "FIBONACCI", label: "Fibonacci Analysis" },
+  { key: "VERDICT", label: "Strategy verdict" },
+] as const;
 
 /**
  * One stock: live price + day change, key stats (OHLC, volume, 52-week range,
@@ -28,6 +35,7 @@ export default function StockPage() {
   const [strategy, setStrategy] = useState("BLACK_BOX");
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [method, setMethod] = useState<(typeof METHODS)[number]["key"]>("FIBONACCI");
   const { quotes } = useLiveQuotes(token ? [token] : []);
 
   useEffect(() => {
@@ -118,10 +126,26 @@ export default function StockPage() {
           <IndicatorPanel data={indicators} />
         </div>
 
-        {/* AI analysis */}
+        {/* Analysis: one tab per trading-analysis method */}
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Analysis</h2>
+          <div role="tablist" className="flex rounded-md bg-slate-900 p-0.5">
+            {METHODS.map((m) => (
+              <button key={m.key} role="tab" aria-selected={method === m.key} onClick={() => setMethod(m.key)}
+                className={`rounded px-2.5 py-1 text-xs font-medium transition ${
+                  method === m.key ? "bg-brand text-black" : "text-slate-400 hover:text-slate-200"}`}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {method === "FIBONACCI" && token && <FibonacciAnalysis token={token} />}
+
+        {method === "VERDICT" && (
         <div className="rounded-lg border border-slate-800">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-3 py-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">AI analysis</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Strategy verdict</h2>
             <div className="flex items-center gap-2">
               <select value={strategy} onChange={(e) => setStrategy(e.target.value)}
                 className="rounded bg-slate-800 px-2 py-1 text-xs text-slate-200">
@@ -135,6 +159,7 @@ export default function StockPage() {
           </div>
           <AnalysisCard verdict={verdict} loading={analyzing} />
         </div>
+        )}
 
         {/* Latest news */}
         {token && <StockNews token={token} />}

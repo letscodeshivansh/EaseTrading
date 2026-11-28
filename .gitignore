@@ -29,3 +29,7 @@ apps/web/tsconfig.tsbuildinfo
 *.db-wal
 *.db-shm
 apps/api/backup/
+
+# Design documents (kept locally, not in the repo)
+EaseTrading_HLD_v1.docx
+EaseTrading_LLD_v1.docx

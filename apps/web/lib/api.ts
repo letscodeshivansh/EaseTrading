@@ -6,6 +6,7 @@ import type {
   Alert,
   Mode, BrokerStatus, BrokerAccount, Funds, BrokerPortfolio, Dashboard, WatchRow, StockDetail,
   MarketOverview, FnoUnderlying, OptionChain, StockNews,
+  FibAnalysis, FibAnchors, FibTimeframe,
 } from "./types";
 
 /**
@@ -95,6 +96,18 @@ export function runScreener(rules?: unknown) {
 /** Request an AI verdict for one instrument under a chosen strategy. */
 export function analyze(token: string, strategy: string) {
   return postJson<Verdict>(`/api/analysis/${token}`, { strategy });
+}
+
+/**
+ * Fibonacci Analysis on one timeframe. Pass the snapshotId from an earlier answer to
+ * re-analyse the SAME frozen candles (e.g. after the user moves the swing lines),
+ * and anchors to use the user's own swing instead of the automatic one.
+ */
+export function fibonacciAnalysis(token: string, timeframe: FibTimeframe,
+                                  opts: { snapshotId?: string; anchors?: FibAnchors | null } = {}) {
+  return postJson<FibAnalysis>(`/api/methods/fibonacci/${token}`, {
+    timeframe, snapshotId: opts.snapshotId, anchors: opts.anchors ?? undefined,
+  });
 }
 
 // ---- Alerts ----

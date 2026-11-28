@@ -275,3 +275,76 @@ export interface OptionChain {
 
 export interface NewsItem { title: string; source: string; url: string; publishedAt: string | null }
 export interface StockNews { query: string; items: NewsItem[] }
+
+// ---- Fibonacci Analysis (POST /api/methods/fibonacci/{token}) ----
+
+export type FibTimeframe = "15m" | "30m" | "1h";
+
+export interface FibPoint { ts: string; price: number }
+export interface FibAnchors { start: FibPoint; end: FibPoint }
+export interface FibLevel { ratio: number; label: string; price: number; role?: "end" | "start" | "golden" | "stop" | "level" }
+export interface FibCheck { key: string; label: string; pass: boolean | null; detail: string }
+export interface FibTarget { label: string; price: number; rr: number | null }
+
+export interface FibPlan {
+  side: "BUY" | "SELL";
+  entryType: "NOW" | "TRIGGER" | "ZONE";
+  entry: number;
+  entryText: string;
+  stop: number;
+  stopText: string;
+  riskPerShare: number;
+  riskPct: number | null;
+  targets: FibTarget[];
+  notes: string[];
+}
+
+export interface FibAnalysis {
+  method: "FIBONACCI";
+  methodName: string;
+  version?: string;
+  error?: string;
+  timeframe: FibTimeframe;
+  bars: number;
+  lastClose: number;
+  asOf: string;
+  lastBarForming: boolean;
+  atr: number;
+  swings: { ts: string; price: number; kind: "HIGH" | "LOW"; confirmed: boolean }[];
+  impulse: {
+    direction: "UP" | "DOWN";
+    source: "auto" | "user";
+    start: FibPoint;
+    end: FibPoint;
+    size: number;
+    sizePct: number;
+    bars: number;
+    developing: boolean;
+  };
+  levels: FibLevel[];
+  extensions: FibLevel[];
+  goldenZone: { from: number; to: number };
+  retracement: { now: number; deepest: number; deepestPrice: number; zone: string; zoneText: string };
+  trend: { structure: string; structureText: string; ema50: number; priceVsEma50: string; ema50Slope: string };
+  higherTimeframe: { timeframe: string; trend: string; text: string } | null;
+  confirmation: { pattern: string; ts: string; price: number; barsAgo: number } | null;
+  volume: { ratio: number | null; healthy: boolean | null; text: string };
+  confluence: { ratio: number; label: string; price: number; with: string[] }[];
+  verdict: {
+    direction: "BULLISH" | "BEARISH" | "MIXED" | "NEUTRAL";
+    status: "WAIT_PULLBACK" | "IN_ZONE" | "CONFIRMED" | "MOVED_AWAY" | "FAILED";
+    headline: string;
+    statusText: string;
+  };
+  plan: FibPlan | null;
+  checklist: FibCheck[];
+  score: { passed: number; total: number };
+  explanation: { title: string; text: string }[];
+  reliabilityNote: string;
+  // added by the api
+  snapshotId: string;
+  symbol: string;
+  source: string;
+  snapshotAt: string;
+  candles: Candle[];
+}

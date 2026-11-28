@@ -4,9 +4,12 @@ import com.easetrading.api.config.AppProperties;
 import com.easetrading.api.marketdata.CandleDto;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import java.net.http.HttpClient;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -20,9 +23,17 @@ public class AnalysisClient {
 
     private final RestClient http;
 
-    public AnalysisClient(AppProperties props) {
-        this.http = RestClient.builder()
+    /**
+     * Uses Spring Boot's RestClient.Builder, so JSON is written with the app's settings
+     * (timestamps as ISO text such as "2026-11-27T09:45:00Z", which Python expects).
+     * HTTP/1.1 only: Java's default client asks to upgrade plain-http calls to HTTP/2,
+     * which uvicorn refuses, and the request body is lost (422 "body missing").
+     */
+    public AnalysisClient(AppProperties props, RestClient.Builder builder) {
+        HttpClient jdk = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+        this.http = builder
                 .baseUrl(props.getAnalysis().getServiceUrl())
+                .requestFactory(new JdkClientHttpRequestFactory(jdk))
                 .build();
     }
 
@@ -55,6 +66,24 @@ public class AnalysisClient {
                         "strategy", strategy,
                         "candles", candles,
                         "fundamentals", fundamentals))
+                .retrieve()
+                .body(JsonNode.class);
+    }
+
+    /** Fibonacci Analysis on one timeframe (anchors = the user's own swing, or null for auto). */
+    public JsonNode fibonacci(String symbol, String timeframe, List<CandleDto> candles,
+                              String higherTimeframe, List<CandleDto> higherCandles, Map<String, Object> anchors) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("symbol", symbol);
+        body.put("timeframe", timeframe);
+        body.put("candles", candles);
+        body.put("higherTimeframe", higherTimeframe);
+        body.put("higherCandles", higherCandles);
+        body.put("anchors", anchors);
+        return http.post()
+                .uri("/methods/fibonacci")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
                 .retrieve()
                 .body(JsonNode.class);
     }

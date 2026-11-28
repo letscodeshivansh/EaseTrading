@@ -46,3 +46,14 @@ class AnalyzeRequest(BaseModel):
     strategy: str = "BLACK_BOX"          # one of the 10 persona keys
     candles: list[Candle]                # price history for indicators
     fundamentals: dict = {}              # P/E, ROE, etc. (snake_case keys)
+
+
+class FibonacciRequest(BaseModel):
+    """Fibonacci Analysis on one timeframe. `anchors` = the user's own swing
+    ({"start": {"ts", "price"}, "end": {"ts", "price"}}); leave out for the auto swing."""
+    symbol: str = ""
+    timeframe: str = "1h"                # 15m | 30m | 1h
+    candles: list[Candle]
+    higherTimeframe: Optional[str] = None
+    higherCandles: list[Candle] = []
+    anchors: Optional[dict] = None

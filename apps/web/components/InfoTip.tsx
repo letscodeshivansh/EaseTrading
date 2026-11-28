@@ -21,7 +21,7 @@ export default function InfoTip({ text, align = "center" }: { text: string; alig
       </button>
       <span id={id} role="tooltip"
         className={`pointer-events-none absolute top-6 z-40 w-64 rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-xs font-normal normal-case leading-relaxed tracking-normal text-slate-200 shadow-xl transition ${pos} ${
-          open ? "opacity-100" : "invisible opacity-0"}`}>
+          open ? "opacity-100" : "hidden"}`}>
         {text}
       </span>
     </span>

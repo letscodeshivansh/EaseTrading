@@ -7,15 +7,19 @@ Prompt 2 endpoints (live):
   POST /screen       -> run the fundamental screen across a universe
 
 Prompt 3 will add the Claude-powered /analyze endpoint (Agent SDK + MCP, Pro plan).
+
+Trading-analysis methods (one endpoint each, see docs/FIBONACCI_ANALYSIS_PLAN.md):
+  POST /methods/fibonacci -> Fibonacci Analysis (swing, levels, verdict, plan, explanation)
 """
 from fastapi import FastAPI
 
-from models import IndicatorRequest, ScreenRequest, AnalyzeRequest
+from models import IndicatorRequest, ScreenRequest, AnalyzeRequest, FibonacciRequest
 from indicators import engine
 from fundamentals.service import get_fundamentals
 from screener.service import run_screen
 from strategies.service import analyze as run_analysis
 from strategies.personas import list_strategies
+from methods import fibonacci_analysis
 
 app = FastAPI(title="EaseTrading Analysis Service", version="2.0.0")
 
@@ -58,3 +62,12 @@ def analyze(req: AnalyzeRequest):
     """Produce a grounded verdict (Claude on the Pro plan, deterministic fallback)."""
     candles = [c.model_dump() for c in req.candles]
     return run_analysis(req.symbol, req.strategy, candles, req.fundamentals)
+
+
+@app.post("/methods/fibonacci")
+def fibonacci(req: FibonacciRequest):
+    """Fibonacci Analysis: retracements + extensions, direction, trade plan, plain-English text."""
+    return fibonacci_analysis.analyze(
+        [c.model_dump() for c in req.candles], req.timeframe,
+        [c.model_dump() for c in req.higherCandles], req.higherTimeframe,
+        req.anchors, req.symbol)
