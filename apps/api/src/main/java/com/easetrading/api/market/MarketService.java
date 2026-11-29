@@ -84,6 +84,9 @@ public class MarketService {
         try {
             ltp.putAll(livePrices(all));
             ohlc = ohlcCache.get(() -> broker.ohlc(all));
+            // Don't keep an empty or half answer for a minute (e.g. asked while the stock list
+            // was still loading at start-up, or one batch failed).
+            if (ohlc.isEmpty() || ohlc.size() < all.size() * 0.9) ohlcCache.clear();
         } catch (Exception e) {
             message = "Live prices unavailable: " + e.getMessage();
         }

@@ -132,7 +132,8 @@ export const STRATEGIES: { key: string; name: string }[] = [
 
 // ---- Broker (Groww / mock): dashboard, real portfolio, stocks, watchlist ----
 
-export interface Mode { provider: "MOCK" | "GROWW" | string }
+/** provider = the account's broker; prices = where prices come from. */
+export interface Mode { provider: "MOCK" | "GROWW" | string; prices?: "YAHOO" | "MOCK" | "GROWW" | string }
 
 export interface BrokerStatus {
   provider: string;
@@ -232,6 +233,8 @@ export interface StockDetail {
   quoteError: string | null;
   /** Where the price came from: "Groww", "Yahoo Finance", or "Demo" (made-up prices). */
   quoteSource?: string | null;
+  /** True when the live ticks come from the same source as this quote (safe to use them). */
+  liveTicks?: boolean;
 }
 
 /** The user's linked broker account, as the settings page sees it (never the keys). */
@@ -275,6 +278,8 @@ export interface OptionChain {
   totalCallOi: number; totalPutOi: number; support: number | null; resistance: number | null;
   reading: string;
   strikes: OptionStrike[];
+  /** true = option prices are modelled around the real index price (no real option data). */
+  modelled?: boolean;
 }
 
 export interface NewsItem { title: string; source: string; url: string; publishedAt: string | null }

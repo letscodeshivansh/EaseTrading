@@ -2,7 +2,7 @@ package com.easetrading.api.marketdata;
 
 import com.easetrading.api.broker.mock.MockPrices;
 import com.easetrading.api.instrument.Instrument;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -15,11 +15,11 @@ import java.util.concurrent.ThreadLocalRandom;
  * Development market feed: generates realistic-looking ticks with a random walk so
  * the whole app (chart, watchlist, WebSocket) works WITHOUT broker credentials.
  *
- * Active when easetrading.broker.provider = mock (the default). Switch to "groww"
- * and {@link GrowwMarketFeed} takes over with zero other changes.
+ * Active only when prices come from the broker (MARKET_DATA_PROVIDER=broker) and the
+ * broker is mock. With the default (yahoo), {@link YahooMarketFeed} sends real prices.
  */
 @Component
-@ConditionalOnProperty(name = "easetrading.broker.provider", havingValue = "mock", matchIfMissing = true)
+@ConditionalOnExpression("'${easetrading.market-data.provider:yahoo}' == 'broker' and '${easetrading.broker.provider:mock}' == 'mock'")
 public class MockMarketFeed {
 
     private final MarketSubscription subscription;

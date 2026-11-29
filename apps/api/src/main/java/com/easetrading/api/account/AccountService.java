@@ -118,7 +118,9 @@ public class AccountService {
 
     /** Is this user's broker reachable right now? Never throws. */
     public BrokerStatus status(UUID userId) {
-        if (demo()) return new BrokerStatus("MOCK", true, true, null, "Demo data — the server runs without a real broker");
+        if (demo()) return new BrokerStatus("MOCK", true, true, null, props.getMarketData().isYahoo()
+                ? "Prices are real (Yahoo Finance); the account, holdings and funds are a sample"
+                : "Demo data — the server runs without a real broker");
         if (accounts.findByUserId(userId).isEmpty()) {
             return new BrokerStatus("GROWW", false, false, null, "Link your Groww account in Settings");
         }
@@ -158,9 +160,14 @@ public class AccountService {
         return s == null ? "" : s.trim();
     }
 
+    /**
+     * The demo account's holdings. Their buy prices sit near real prices (Nov 2026), because
+     * the app now values them at real Yahoo prices: old demo-era buy prices would show fake
+     * 30-45% losses. Small, mixed gains and losses, like a real portfolio.
+     */
     private static final List<BrokerHolding> DEMO_HOLDINGS = List.of(
             new BrokerHolding("RELIANCE", "INE002A01018", 10, 1350.0, 0),
-            new BrokerHolding("TCS", "INE467B01029", 4, 3620.0, 0),
-            new BrokerHolding("HDFCBANK", "INE040A01034", 12, 1580.0, 0),
-            new BrokerHolding("INFY", "INE009A01021", 8, 1610.0, 0));
+            new BrokerHolding("TCS", "INE467B01029", 4, 2610.0, 0),
+            new BrokerHolding("HDFCBANK", "INE040A01034", 12, 820.0, 0),
+            new BrokerHolding("INFY", "INE009A01021", 8, 1175.0, 0));
 }

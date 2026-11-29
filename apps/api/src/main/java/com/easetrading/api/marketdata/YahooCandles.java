@@ -44,6 +44,73 @@ public class YahooCandles {
     private final Map<String, TtlCache<List<CandleDto>>> cache = new ConcurrentHashMap<>();
     private final Map<String, TtlCache<BrokerQuote>> quotes = new ConcurrentHashMap<>();
 
+    /** Latest price snapshot from the batch ("spark") call. prevClose = yesterday's close. */
+    public record Snap(double price, Double prevClose, Double high, Double low, Long volume, Instant time) {}
+
+    private record Held(Snap snap, Instant at) {}
+
+    private static final String SPARK = "https://query1.finance.yahoo.com/v7/finance/spark";
+    private static final int BATCH = 20;                       // Yahoo's limit per call
+    private static final Duration SNAP_TTL = Duration.ofSeconds(10);
+    private final Map<String, Held> snaps = new ConcurrentHashMap<>();
+
+    /**
+     * Prices for many stocks at once (20 per call), keyed by token. Each price is reused
+     * for 10 seconds, so several screens asking at once don't multiply the calls.
+     * Stocks Yahoo doesn't know are simply missing from the answer.
+     */
+    public Map<String, Snap> prices(List<Instrument> instruments) {
+        Map<String, Snap> out = new java.util.HashMap<>();
+        List<Instrument> stale = new ArrayList<>();
+        Instant now = Instant.now();
+        for (Instrument i : instruments) {
+            Held h = snaps.get(i.getToken());
+            if (h != null && h.at().plus(SNAP_TTL).isAfter(now)) out.put(i.getToken(), h.snap());
+            else stale.add(i);
+        }
+        for (int k = 0; k < stale.size(); k += BATCH) {
+            List<Instrument> batch = stale.subList(k, Math.min(stale.size(), k + BATCH));
+            Map<String, String> bySymbol = new java.util.HashMap<>();
+            for (Instrument i : batch) bySymbol.put(ticker(i), i.getToken());
+            String symbols = String.join(",", bySymbol.keySet().stream()
+                    .map(t -> URLEncoder.encode(t, StandardCharsets.UTF_8)).toList());
+            try {
+                parseSpark(get(SPARK + "?symbols=" + symbols + "&range=1d&interval=1d")).forEach((sym, snap) -> {
+                    String token = bySymbol.get(sym);
+                    if (token == null) return;
+                    out.put(token, snap);
+                    snaps.put(token, new Held(snap, now));
+                });
+            } catch (RuntimeException e) {
+                System.err.println("[Yahoo] price batch failed (" + batch.size() + " stocks): " + e.getMessage());
+                // One failed batch shouldn't blank every price: keep the last known values.
+                for (Instrument i : batch) {
+                    Held h = snaps.get(i.getToken());
+                    if (h != null) out.put(i.getToken(), h.snap());
+                }
+                if (out.isEmpty() && k + BATCH >= stale.size()) throw e;
+            }
+        }
+        if (snaps.size() > 6000) snaps.clear();
+        return out;
+    }
+
+    static Map<String, Snap> parseSpark(JsonNode root) {
+        Map<String, Snap> out = new java.util.HashMap<>();
+        for (JsonNode r : root.path("spark").path("result")) {
+            JsonNode meta = r.path("response").path(0).path("meta");
+            if (!meta.path("regularMarketPrice").isNumber()) continue;
+            out.put(r.path("symbol").asText(), new Snap(
+                    round(meta.path("regularMarketPrice").asDouble()),
+                    num(meta.path("chartPreviousClose")),
+                    num(meta.path("regularMarketDayHigh")),
+                    num(meta.path("regularMarketDayLow")),
+                    meta.path("regularMarketVolume").isNumber() ? meta.path("regularMarketVolume").asLong() : null,
+                    meta.path("regularMarketTime").isNumber() ? Instant.ofEpochSecond(meta.path("regularMarketTime").asLong()) : null));
+        }
+        return out;
+    }
+
     /**
      * Today's quote (price, day change, open/high/low, volume, 52-week range) from the
      * last 5 daily bars. Cached 1 minute. Yahoo's NSE prices can be a few minutes behind.
@@ -87,7 +154,7 @@ public class YahooCandles {
     }
 
     /** "RELIANCE" on NSE -> RELIANCE.NS; BSE -> .BO; indices have their own tickers. */
-    static String ticker(Instrument inst) {
+    public static String ticker(Instrument inst) {
         String idx = INDEX_TICKERS.get(inst.getToken().toUpperCase());
         if (idx != null) return idx;
         return inst.getTradingSymbol() + ("BSE".equalsIgnoreCase(inst.getExchange()) ? ".BO" : ".NS");
@@ -95,17 +162,19 @@ public class YahooCandles {
 
     static String yahooInterval(String interval) {
         return switch (interval) {
-            case "15m", "30m" -> interval;
+            case "1m", "5m", "15m", "30m" -> interval;
             case "1h" -> "60m";
             case "1d" -> "1d";
+            case "1w" -> "1wk";
             default -> throw new IllegalArgumentException("Unsupported interval for Yahoo: " + interval);
         };
     }
 
-    /** Yahoo's limits: 15m/30m only cover the last 60 days, 1h the last 730. */
+    /** Yahoo's limits: 1m covers 7 days, 5m/15m/30m 60 days, 1h 730 days. */
     static int cappedDays(String interval, int days) {
         return switch (interval) {
-            case "15m", "30m" -> Math.min(days, 59);
+            case "1m" -> Math.min(days, 7);
+            case "5m", "15m", "30m" -> Math.min(days, 59);
             case "1h" -> Math.min(days, 729);
             default -> days;
         };

@@ -38,10 +38,12 @@ export default function StockPage() {
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [method, setMethod] = useState<(typeof METHODS)[number]["key"]>("FIBONACCI");
-  // Real prices come from Groww (live ticks) or Yahoo (no ticks: refreshed every minute).
-  // Demo ticks are ignored whenever the page shows real prices, so they can't mix.
-  const yahoo = stock?.quoteSource === "Yahoo Finance";
-  const { quotes } = useLiveQuotes(token && stock && !yahoo ? [token] : []);
+  // Live ticks are used only when they come from the same source as the quote
+  // (e.g. Yahoo ticks + Yahoo quote). Otherwise the quote is refreshed every minute instead,
+  // so demo ticks can never mix with real prices.
+  const ticks = !!stock?.liveTicks;
+  const yahoo = stock?.quoteSource === "Yahoo Finance" && !ticks;
+  const { quotes } = useLiveQuotes(token && stock && ticks ? [token] : []);
 
   useEffect(() => {
     if (!token) return;
@@ -59,7 +61,7 @@ export default function StockPage() {
   }, [token, yahoo]);
 
   const q = stock?.quote;
-  const live = yahoo ? undefined : quotes[token];
+  const live = ticks ? quotes[token] : undefined;
   const price = live ?? q?.lastPrice ?? null;
   // Recompute the day change against the previous close as live ticks arrive.
   // Prefer the broker's own day_change (unambiguous); fall back to the OHLC close.
@@ -112,7 +114,7 @@ export default function StockPage() {
         {stock?.quoteSource && (
           <p className="text-[11px] text-slate-500">
             {stock.quoteSource === "Yahoo Finance"
-              ? "Prices from Yahoo Finance (real NSE data, can be a few minutes behind; refreshes every minute)."
+              ? `Prices from Yahoo Finance (real NSE data, can be a few minutes behind; ${ticks ? "updates every 15 seconds" : "refreshes every minute"}).`
               : stock.quoteSource === "Demo"
                 ? "Demo prices: Yahoo Finance couldn't be reached, so these numbers are made up."
                 : `Prices from ${stock.quoteSource} (live).`}

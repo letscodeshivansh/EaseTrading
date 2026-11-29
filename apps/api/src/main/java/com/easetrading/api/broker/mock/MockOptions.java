@@ -16,7 +16,7 @@ import java.util.Random;
  * interest is a believable, repeatable pattern — more call OI above the price, more
  * put OI below it).
  */
-final class MockOptions {
+public final class MockOptions {
 
     private MockOptions() { }
 
@@ -24,7 +24,7 @@ final class MockOptions {
     private static final int STRIKES_EACH_SIDE = 12;
 
     /** NIFTY: weekly (Tuesday). SENSEX: weekly (Thursday). Others: monthly (last Tuesday). */
-    static List<LocalDate> expiries(IndexInfo idx, LocalDate today) {
+    public static List<LocalDate> expiries(IndexInfo idx, LocalDate today) {
         List<LocalDate> out = new ArrayList<>();
         if (idx.token().equals("NIFTY") || idx.token().equals("SENSEX")) {
             DayOfWeek day = idx.token().equals("NIFTY") ? DayOfWeek.TUESDAY : DayOfWeek.THURSDAY;
@@ -39,7 +39,7 @@ final class MockOptions {
         return out;
     }
 
-    static OptionChainData chain(IndexInfo idx, double spot, LocalDate expiry, LocalDate today) {
+    public static OptionChainData chain(IndexInfo idx, double spot, LocalDate expiry, LocalDate today) {
         int step = idx.strikeStep();
         double atm = Math.round(spot / step) * (double) step;
         double years = Math.max(0.5, expiry.toEpochDay() - today.toEpochDay()) / 365.0;

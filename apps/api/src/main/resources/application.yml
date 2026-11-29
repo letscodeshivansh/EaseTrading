@@ -54,6 +54,11 @@ easetrading:
     #   "mock"  = simulated data, no credentials (default)
     #   "groww" = the real Groww Trade API (needs GROWW_* below)
     provider: ${BROKER_PROVIDER:mock}
+  market-data:
+    # Where PRICES come from (quotes, live ticks, charts, dashboard, portfolio values):
+    #   "yahoo"  = real NSE prices from Yahoo Finance, no credentials (default)
+    #   "broker" = the broker above (mock = made-up prices, groww = needs the paid plan)
+    provider: ${MARKET_DATA_PROVIDER:yahoo}
   groww:
     base-url: https://api.groww.in
     instruments-url: https://growwapi-assets.groww.in/instruments/instrument.csv

@@ -32,7 +32,7 @@ public class InstrumentController {
     public record InstrumentView(String token, String symbol, String name, String exchange) {}
 
     public record StockDetail(InstrumentView instrument, String isin, Integer lotSize, Double tickSize,
-                              BrokerQuote quote, String quoteError, String quoteSource) {}
+                              BrokerQuote quote, String quoteError, String quoteSource, boolean liveTicks) {}
 
     @GetMapping("/search")
     public List<InstrumentView> search(@RequestParam("q") String query) {
@@ -61,7 +61,8 @@ public class InstrumentController {
         } catch (Exception e) {
             error = e.getMessage();
         }
-        return new StockDetail(view(i), i.getIsin(), i.getLotSize(), i.getTickSize(), quote, error, source);
+        return new StockDetail(view(i), i.getIsin(), i.getLotSize(), i.getTickSize(), quote, error, source,
+                source != null && market.ticksMatch(source));
     }
 
     private static InstrumentView view(Instrument i) {

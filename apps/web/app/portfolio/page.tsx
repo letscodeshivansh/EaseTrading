@@ -84,7 +84,7 @@ function RealPortfolio() {
             <div className="flex items-center justify-between">
               <span className="section-title">Current value</span>
               <span className="text-xs text-slate-500">
-                {data.source === "GROWW" ? "Groww" : "Demo"} · {new Date(data.asOf).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}
+                {data.source === "GROWW" ? "Groww" : data.source === "YAHOO" ? "Prices: Yahoo" : "Demo"} · {new Date(data.asOf).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}
               </span>
             </div>
             <div className="mt-2 text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">{inr(value)}</div>

@@ -56,8 +56,9 @@ export default function Header() {
 
         <div className="hidden shrink-0 items-center gap-2 text-xs md:flex">
           {mode ? (
-            <Badge tone={mode.provider === "GROWW" ? "brand" : "neutral"}>
-              {mode.provider === "GROWW" ? "Groww" : "Demo data"}
+            <Badge tone={mode.prices === "YAHOO" || mode.provider === "GROWW" ? "brand" : "neutral"}>
+              {mode.prices === "YAHOO" ? "Real prices · Yahoo" : mode.provider === "GROWW" ? "Groww" : "Demo data"}
+              {mode.prices === "YAHOO" && mode.provider !== "GROWW" ? " · demo account" : ""}
             </Badge>
           ) : checked ? (
             <Badge tone="danger">API offline</Badge>

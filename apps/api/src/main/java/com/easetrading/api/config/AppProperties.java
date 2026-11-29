@@ -17,11 +17,13 @@ public class AppProperties {
 
     private final Security security = new Security();
     private final Broker broker = new Broker();
+    private final MarketData marketData = new MarketData();
     private final Groww groww = new Groww();
     private final Analysis analysis = new Analysis();
 
     public Security getSecurity() { return security; }
     public Broker getBroker() { return broker; }
+    public MarketData getMarketData() { return marketData; }
     public Groww getGroww() { return groww; }
     public Analysis getAnalysis() { return analysis; }
 
@@ -51,6 +53,18 @@ public class AppProperties {
         public String getProvider() { return provider; }
         public void setProvider(String v) { this.provider = v; }
         public boolean isGroww() { return "groww".equalsIgnoreCase(provider); }
+    }
+
+    /**
+     * Where PRICES come from, separately from the broker account.
+     *   yahoo  = real NSE prices from Yahoo Finance (default)
+     *   broker = the broker's own prices (mock = made up, groww = paid plan)
+     */
+    public static class MarketData {
+        private String provider = "yahoo";
+        public String getProvider() { return provider; }
+        public void setProvider(String v) { this.provider = v; }
+        public boolean isYahoo() { return "yahoo".equalsIgnoreCase(provider); }
     }
 
     /** Groww Trade API settings. Values come from GROWW_* environment variables. */

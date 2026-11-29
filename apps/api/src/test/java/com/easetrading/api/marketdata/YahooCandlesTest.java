@@ -24,7 +24,10 @@ class YahooCandlesTest {
         assertEquals("60m", YahooCandles.yahooInterval("1h"));
         assertEquals(59, YahooCandles.cappedDays("15m", 120));
         assertEquals(120, YahooCandles.cappedDays("1h", 120));
-        assertThrows(IllegalArgumentException.class, () -> YahooCandles.yahooInterval("5m"));
+        assertEquals("5m", YahooCandles.yahooInterval("5m"));
+        assertEquals("1wk", YahooCandles.yahooInterval("1w"));
+        assertEquals(7, YahooCandles.cappedDays("1m", 30));
+        assertThrows(IllegalArgumentException.class, () -> YahooCandles.yahooInterval("3m"));   // Yahoo has no 3-minute bars
     }
 
     @Test
@@ -44,6 +47,23 @@ class YahooCandlesTest {
         assertEquals(1133.0, q.open());
         assertEquals(1234.7, q.week52High());
         assertEquals(7996060L, q.volume());
+    }
+
+    @Test
+    void sparkGivesPriceAndPreviousCloseForEachSymbol() throws Exception {
+        String body = """
+                {"spark":{"result":[
+                 {"symbol":"SBIN.NS","response":[{"meta":{"regularMarketPrice":1123.9,"chartPreviousClose":1136.65,
+                   "regularMarketDayHigh":1147.5,"regularMarketDayLow":1123.05,"regularMarketVolume":7996060,
+                   "regularMarketTime":1795773550}}]},
+                 {"symbol":"^NSEI","response":[{"meta":{"regularMarketPrice":25607.2,"chartPreviousClose":25884.5}}]},
+                 {"symbol":"BAD.NS","response":[{"meta":{}}]}]}}""";
+        var m = YahooCandles.parseSpark(new ObjectMapper().readTree(body));
+        assertEquals(2, m.size());                       // the symbol without a price is skipped
+        assertEquals(1123.9, m.get("SBIN.NS").price());
+        assertEquals(1136.65, m.get("SBIN.NS").prevClose());
+        assertEquals(25607.2, m.get("^NSEI").price());
+        assertNull(m.get("^NSEI").volume());
     }
 
     @Test

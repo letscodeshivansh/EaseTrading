@@ -27,7 +27,7 @@ export default function ConnectionBanner({ data, error, onReconnected }: {
       b.connected ? "border-slate-800 bg-slate-900/50" : "border-amber-600/40 bg-amber-500/10"}`}>
       <div className="flex min-w-0 items-center gap-2">
         <span className={`h-2 w-2 shrink-0 rounded-full ${b.connected ? "bg-slate-400" : "bg-amber-400"}`} />
-        <span className="font-medium">{b.provider === "GROWW" ? "Groww" : "Demo mode"}</span>
+        <span className="font-medium">{b.provider === "GROWW" ? "Groww" : "Demo account"}</span>
         <span className="truncate text-slate-400">{b.message}</span>
       </div>
       {!b.linked && b.provider === "GROWW" && (

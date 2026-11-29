@@ -36,7 +36,14 @@ public class FnoService {
     public record ChainView(String underlying, String name, int lotSize, LocalDate expiry, long daysToExpiry,
                             double spot, double atmStrike, Double pcr, Double maxPain,
                             long totalCallOi, long totalPutOi, Double support, Double resistance,
-                            String reading, List<OptionStrike> strikes) {}
+                            String reading, List<OptionStrike> strikes, boolean modelled) {
+        /** Only Groww gives real option prices; otherwise the chain is modelled (Black-Scholes)
+         *  around the real index price, and the page says so. */
+        ChainView withModelled(boolean m) {
+            return new ChainView(underlying, name, lotSize, expiry, daysToExpiry, spot, atmStrike, pcr, maxPain,
+                    totalCallOi, totalPutOi, support, resistance, reading, strikes, m);
+        }
+    }
 
     private final BrokerAdapter broker;
     private final InstrumentStore store;
@@ -65,7 +72,8 @@ public class FnoService {
         Instrument inst = instrument(underlying);
         String key = idx.token() + "|" + expiry;
         return chainCache.computeIfAbsent(key, k -> new TtlCache<>(Duration.ofSeconds(10)))
-                .get(() -> summarise(idx, expiry, broker.optionChain(inst, expiry)));
+                .get(() -> summarise(idx, expiry, broker.optionChain(inst, expiry))
+                        .withModelled(!"GROWW".equals(broker.source())));
     }
 
     static ChainView summarise(IndexInfo idx, LocalDate expiry, OptionChainData data) {
@@ -87,7 +95,7 @@ public class FnoService {
 
         long days = Math.max(0, expiry.toEpochDay() - LocalDate.now(IST).toEpochDay());
         return new ChainView(idx.token(), idx.name(), idx.lotSize(), expiry, days, spot, atm, pcr,
-                maxPain(rows), callOi, putOi, support, resistance, reading(pcr), rows);
+                maxPain(rows), callOi, putOi, support, resistance, reading(pcr), rows, false);
     }
 
     /** The expiry price at which option buyers, in total, would get the least payout. */

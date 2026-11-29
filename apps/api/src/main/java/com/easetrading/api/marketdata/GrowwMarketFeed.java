@@ -2,7 +2,7 @@ package com.easetrading.api.marketdata;
 
 import com.easetrading.api.broker.BrokerAdapter;
 import com.easetrading.api.instrument.Instrument;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Live prices from Groww. Active when easetrading.broker.provider = groww.
+ * Live prices from Groww. Active when MARKET_DATA_PROVIDER=broker and BROKER_PROVIDER=groww.
  *
  * Groww's real-time stream is only available through its Python SDK, so for now we
  * poll the LTP endpoint, which takes up to 50 stocks per call:
@@ -22,7 +22,7 @@ import java.util.List;
  * streaming bridge later touches this class only.
  */
 @Component
-@ConditionalOnProperty(name = "easetrading.broker.provider", havingValue = "groww")
+@ConditionalOnExpression("'${easetrading.market-data.provider:yahoo}' == 'broker' and '${easetrading.broker.provider:mock}' == 'groww'")
 public class GrowwMarketFeed {
 
     private static final Duration OFF_HOURS_EVERY = Duration.ofSeconds(60);

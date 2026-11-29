@@ -47,14 +47,22 @@ public class InstrumentSync implements ApplicationRunner {
 
     @Scheduled(cron = "0 30 8 * * MON-FRI", zone = "Asia/Kolkata")
     public void daily() {
-        if (props.getBroker().isGroww()) sync();
+        if (fullList()) sync();
+    }
+
+    /** The full NSE list (Groww's public instrument file) when the broker is Groww or prices are real (Yahoo). */
+    private boolean fullList() {
+        return props.getBroker().isGroww() || props.getMarketData().isYahoo();
     }
 
     public synchronized void sync() {
-        if (!props.getBroker().isGroww()) {
+        if (!fullList()) {
             store.replaceAll(withIndices(defaults()));
             return;
         }
+        // The full list takes ~20 s to download: start with the small built-in list so the
+        // app (dashboard, watchlist, search) works right away.
+        if (store.count() == 0) store.replaceAll(withIndices(defaults()));
         try {
             List<Instrument> fresh = download();
             if (fresh.isEmpty()) throw new IllegalStateException("instrument file had no NSE equities");

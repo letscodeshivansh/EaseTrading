@@ -108,6 +108,13 @@ export default function FnoPage() {
         <h2 className="section-title mb-3 flex items-center">Open interest by strike
           <InfoTip align="left" text="Open interest = how many contracts are still open at each strike. The tallest bars show where the biggest bets are." />
         </h2>
+        {c?.modelled && (
+          <p className="mb-3 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-200">
+            The index price is real, but the option prices, open interest and Greeks below are <b>modelled</b>
+            (Black-Scholes) around it, because real NSE option data needs the paid Groww plan. Use this to learn,
+            not to trade.
+          </p>
+        )}
         {c && spot != null ? <OiChart strikes={c.strikes} spot={spot} atm={atm} /> : <Skeleton h="h-64" />}
       </section>
 

@@ -16,9 +16,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 /**
- * Candles for the trading-analysis methods (Fibonacci, FVG, …): the broker's when the
- * broker is Groww and it answers; otherwise Yahoo (free Groww plan = 403, mock = made-up
- * daily bars). The answer says which source was used, so the UI can label it.
+ * Real candles and quotes for the stock page and the analysis methods (Fibonacci, FVG, …):
+ * Groww's when prices come from Groww (MARKET_DATA_PROVIDER=broker + Groww) and it answers;
+ * otherwise Yahoo. Never the demo history. The answer says which source was used.
  */
 @Component
 public class MethodCandles {
@@ -38,12 +38,31 @@ public class MethodCandles {
         this.broker = broker;
     }
 
+    /** Prices come from Groww only when MARKET_DATA_PROVIDER=broker and the broker is Groww. */
+    private boolean growwPrices() {
+        return !props.getMarketData().isYahoo() && props.getBroker().isGroww();
+    }
+
+    /** Demo prices are possible only when MARKET_DATA_PROVIDER=broker and the broker is mock. */
+    private boolean demoPrices() {
+        return !props.getMarketData().isYahoo() && !props.getBroker().isGroww();
+    }
+
     /**
-     * A real quote: the broker's when it is Groww and it answers, otherwise Yahoo.
-     * In demo mode, if Yahoo can't be reached, the demo quote is returned and labelled "Demo".
+     * Do the live ticks on the WebSocket come from the same source as this quote?
+     * (If not, a page must not mix them: e.g. demo ticks next to a Yahoo quote.)
+     */
+    public boolean ticksMatch(String source) {
+        if (props.getMarketData().isYahoo()) return YahooCandles.SOURCE.equals(source);
+        return props.getBroker().isGroww() ? "Groww".equals(source) : "Demo".equals(source);
+    }
+
+    /**
+     * A real quote: Groww's when prices come from Groww and it answers, otherwise Yahoo.
+     * Only in demo-price mode, if Yahoo can't be reached, the demo quote is returned ("Demo").
      */
     public Quote quote(Instrument inst) {
-        if (props.getBroker().isGroww()) {
+        if (growwPrices()) {
             try {
                 return new Quote(broker.quote(inst), "Groww");
             } catch (RuntimeException ignored) {
@@ -53,13 +72,13 @@ public class MethodCandles {
         try {
             return new Quote(yahoo.quote(inst), YahooCandles.SOURCE);
         } catch (RuntimeException e) {
-            if (props.getBroker().isGroww()) throw e;
+            if (!demoPrices()) throw e;
             return new Quote(broker.quote(inst), "Demo");
         }
     }
 
     public Loaded load(Instrument inst, String interval, int days) {
-        if (props.getBroker().isGroww()) {
+        if (growwPrices()) {
             Instant to = Instant.now();
             List<CandleDto> bars = candleService.getCandles(inst.getToken(), interval, to.minus(days, ChronoUnit.DAYS), to);
             if (!bars.isEmpty()) return new Loaded(bars, "Groww");
