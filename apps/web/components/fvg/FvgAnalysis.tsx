@@ -89,29 +89,26 @@ export default function FvgAnalysis({ token }: { token: string }) {
 
         {ok && (
           <div className={`space-y-4 ${loading ? "opacity-60" : ""}`}>
-            <div className="grid gap-4 lg:grid-cols-5">
-              {/* Chart column */}
-              <div className="flex min-w-0 flex-col gap-2 lg:col-span-3">
-                <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Layers">
-                  <span className="mr-1 text-xs text-slate-500">Show</span>
-                  {LAYERS.map((l) => (
-                    <button key={l.key} type="button" aria-pressed={layers[l.key]}
-                      onClick={() => setLayers({ ...layers, [l.key]: !layers[l.key] })}
-                      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${
-                        layers[l.key] ? "border-slate-700 text-slate-200" : "border-slate-800 text-slate-600 line-through"}`}>
-                      <Swatch kind={l.key} dim={!layers[l.key]} />
-                      {l.label}
-                    </button>
-                  ))}
-                </div>
-                <FvgChart data={result} layers={layers} highlight={hover} />
-                <Legend />
+            {/* Chart: full width, results underneath */}
+            <div className="flex min-w-0 flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Layers">
+                <span className="mr-1 text-xs text-slate-500">Show</span>
+                {LAYERS.map((l) => (
+                  <button key={l.key} type="button" aria-pressed={layers[l.key]}
+                    onClick={() => setLayers({ ...layers, [l.key]: !layers[l.key] })}
+                    className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${
+                      layers[l.key] ? "border-slate-700 text-slate-200" : "border-slate-800 text-slate-600 line-through"}`}>
+                    <Swatch kind={l.key} dim={!layers[l.key]} />
+                    {l.label}
+                  </button>
+                ))}
               </div>
+              <FvgChart data={result} layers={layers} highlight={hover} />
+              <Legend />
+            </div>
 
-              {/* Summary column */}
-              <div className="min-w-0 lg:col-span-2">
-                <FvgSummary data={result} onHover={setHover} />
-              </div>
+            <div className="border-t border-slate-800/80 pt-5">
+              <FvgSummary data={result} onHover={setHover} />
             </div>
 
             {/* All zones on the chart */}

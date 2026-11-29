@@ -57,6 +57,8 @@ export default function FvgChart({ data, layers, highlight }: {
   const zoneEls = useRef<Map<string, HTMLDivElement>>(new Map());
   const startIdx = useRef<Map<string, number>>(new Map());
   const visibleRef = useRef<FvgZone[]>([]);
+  const highlightRef = useRef<string | null>(null);
+  highlightRef.current = highlight;
 
   const visible = data.zones.filter((z) => layers[z.type]);
   visibleRef.current = visible;
@@ -153,10 +155,32 @@ export default function FvgChart({ data, layers, highlight }: {
       el.style.top = `${Math.min(y1, y2)}px`;
       el.style.height = `${Math.max(2, Math.abs(y2 - y1))}px`;
     });
+    hideOverlappingLabels();
+  }
+
+  /**
+   * Zones that start near each other would print their labels on top of one another.
+   * Show a label only if it doesn't collide with one already shown (the highlighted
+   * zone wins, then top to bottom). Every zone is still listed in the panel below.
+   */
+  function hideOverlappingLabels() {
+    const shown: { x: number; y: number; w: number }[] = [];
+    const items = [...zoneEls.current.entries()]
+      .filter(([, el]) => el.style.display !== "none")
+      .map(([id, el]) => ({ id, el, x: parseFloat(el.style.left), y: parseFloat(el.style.top) }))
+      .sort((a, b) => (a.id === highlightRef.current ? -1 : b.id === highlightRef.current ? 1 : a.y - b.y));
+    for (const it of items) {
+      const label = it.el.firstElementChild as HTMLElement | null;
+      if (!label) continue;
+      const w = label.offsetWidth + 6;
+      const clash = shown.some((s) => Math.abs(s.y - it.y) < 13 && it.x < s.x + s.w && s.x < it.x + w);
+      label.style.visibility = clash ? "hidden" : "visible";
+      if (!clash) shown.push({ x: it.x, y: it.y, w });
+    }
   }
 
   return (
-    <div className="relative min-h-[380px] flex-1 overflow-hidden rounded-lg border border-slate-800 sm:min-h-[460px]">
+    <div className="relative h-[420px] overflow-hidden rounded-lg border border-slate-800 sm:h-[520px] lg:h-[600px]">
       <div ref={boxRef} className="absolute inset-0 z-0" />
       {visible.map((z) => {
         const c = COLOR[z.direction];

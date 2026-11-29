@@ -31,9 +31,11 @@ export default function FvgSummary({ data, onHover }: { data: FvgAnalysis; onHov
   const { support, resistance } = data.position;
 
   return (
-    <div className="divide-y divide-slate-800/80">
+    <div className="space-y-6">
+      {/* Row 1: what it means right now + the nearest zones */}
+      <div className="grid gap-6 lg:grid-cols-2">
       {/* Headline */}
-      <div className="pb-5">
+      <div>
         <p className={`flex items-center gap-2 text-xs font-medium ${tone.text}`}>
           <span className={`h-2 w-2 rounded-full ${tone.dot}`} />{tone.word}
         </p>
@@ -42,7 +44,7 @@ export default function FvgSummary({ data, onHover }: { data: FvgAnalysis; onHov
       </div>
 
       {/* Ladder: resistance above, price, support below */}
-      <div className="py-5">
+      <div className="lg:border-l lg:border-slate-800/80 lg:pl-6">
         <Label>Nearest zones</Label>
         <div className="space-y-2">
           <LadderRow label="Above" zone={resistance} empty="No resistance zone above" onHover={onHover} />
@@ -56,8 +58,12 @@ export default function FvgSummary({ data, onHover }: { data: FvgAnalysis; onHov
         </div>
       </div>
 
+      </div>
+
+      {/* Row 2: CISD · pressure · reliability, side by side on wide screens */}
+      <div className="grid gap-6 border-t border-slate-800/80 pt-5 md:grid-cols-3 md:gap-0 md:divide-x md:divide-slate-800/80">
       {/* CISD */}
-      <div className="py-5">
+      <div className="md:pr-6">
         <Label tip={FVG_TIPS.cisd}>Latest CISD</Label>
         {data.cisd ? (
           <div className="text-sm">
@@ -84,14 +90,14 @@ export default function FvgSummary({ data, onHover }: { data: FvgAnalysis; onHov
       </div>
 
       {/* Pressure */}
-      <div className="py-5">
+      <div className="md:px-6">
         <Label tip={FVG_TIPS.pressure}>Recent pressure</Label>
         <PressureBar bull={data.pressure.bullish} bear={data.pressure.bearish} />
         <p className="mt-2 text-sm text-slate-400">{data.pressure.text}</p>
       </div>
 
       {/* Reliability */}
-      <div className="pt-5">
+      <div className="md:pl-6">
         <Label tip={FVG_TIPS.reliability}>How reliable on this timeframe</Label>
         <p className="mb-3 text-sm text-slate-400">
           Price came back to gaps <span className="text-slate-200">{data.evidence.fillReal}%</span> of the time,
@@ -120,6 +126,7 @@ export default function FvgSummary({ data, onHover }: { data: FvgAnalysis; onHov
           </tbody>
         </table>
         <p className="mt-2 text-[11px] text-slate-600">Break-even win rate: {data.evidence.breakEvenWin}% (target 2× the risk).</p>
+      </div>
       </div>
     </div>
   );
