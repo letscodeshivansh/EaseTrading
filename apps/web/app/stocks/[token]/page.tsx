@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import AnalysisCard from "@/components/AnalysisCard";
 import CandleChart from "@/components/CandleChart";
 import FibonacciAnalysis from "@/components/fibonacci/FibonacciAnalysis";
+import FvgAnalysis from "@/components/fvg/FvgAnalysis";
 import Header from "@/components/Header";
 import IndicatorPanel from "@/components/IndicatorPanel";
 import Stat from "@/components/Stat";
@@ -17,6 +18,7 @@ import { STRATEGIES, type Indicators, type StockDetail, type Verdict } from "@/l
 /** The trading-analysis methods, one tab each. More are added as each one proves itself. */
 const METHODS = [
   { key: "FIBONACCI", label: "Fibonacci Analysis" },
+  { key: "FVG", label: "FVG Analysis" },
   { key: "VERDICT", label: "Strategy verdict" },
 ] as const;
 
@@ -141,6 +143,7 @@ export default function StockPage() {
         </div>
 
         {method === "FIBONACCI" && token && <FibonacciAnalysis token={token} />}
+        {method === "FVG" && token && <FvgAnalysis token={token} />}
 
         {method === "VERDICT" && (
         <div className="rounded-lg border border-slate-800">

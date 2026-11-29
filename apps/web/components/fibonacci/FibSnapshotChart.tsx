@@ -332,7 +332,7 @@ export default function FibSnapshotChart({
 
       {/* Chart + overlay */}
       <div ref={wrapRef} className={`relative min-h-[380px] flex-1 overflow-hidden rounded-lg border border-slate-800 sm:min-h-[460px] ${pick ? "cursor-crosshair" : ""}`}>
-        <div ref={boxRef} className="absolute inset-0" />
+        <div ref={boxRef} className="absolute inset-0 z-0" />
         <div ref={bandRef} className="pointer-events-none absolute left-0 bg-amber-500/10" style={{ display: "none" }} />
         {(["start", "end"] as const).map((which) => {
           const isHigh = (which === "end") === up;

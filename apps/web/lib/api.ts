@@ -6,7 +6,7 @@ import type {
   Alert,
   Mode, BrokerStatus, BrokerAccount, Funds, BrokerPortfolio, Dashboard, WatchRow, StockDetail,
   MarketOverview, FnoUnderlying, OptionChain, StockNews,
-  FibAnalysis, FibAnchors, FibTimeframe,
+  FibAnalysis, FibAnchors, FibTimeframe, FvgAnalysis, FvgTimeframe,
 } from "./types";
 
 /**
@@ -96,6 +96,11 @@ export function runScreener(rules?: unknown) {
 /** Request an AI verdict for one instrument under a chosen strategy. */
 export function analyze(token: string, strategy: string) {
   return postJson<Verdict>(`/api/analysis/${token}`, { strategy });
+}
+
+/** FVG Analysis on one timeframe: a map of FVGs, inverse FVGs, order blocks and CISD. */
+export function fvgAnalysis(token: string, timeframe: FvgTimeframe) {
+  return postJson<FvgAnalysis>(`/api/methods/fvg/${token}`, { timeframe });
 }
 
 /**

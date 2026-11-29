@@ -88,6 +88,16 @@ public class AnalysisClient {
                 .body(JsonNode.class);
     }
 
+    /** FVG Analysis on one timeframe: a map of FVGs, inverse FVGs, order blocks and CISD. */
+    public JsonNode fvg(String symbol, String timeframe, List<CandleDto> candles) {
+        return http.post()
+                .uri("/methods/fvg")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("symbol", symbol, "timeframe", timeframe, "candles", candles))
+                .retrieve()
+                .body(JsonNode.class);
+    }
+
     /** Run the fundamental screen over a universe of instruments. */
     public JsonNode screen(List<Map<String, String>> universe, Object rules) {
         return http.post()

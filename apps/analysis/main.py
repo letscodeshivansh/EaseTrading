@@ -10,16 +10,17 @@ Prompt 3 will add the Claude-powered /analyze endpoint (Agent SDK + MCP, Pro pla
 
 Trading-analysis methods (one endpoint each, see docs/FIBONACCI_ANALYSIS_PLAN.md):
   POST /methods/fibonacci -> Fibonacci Analysis (swing, levels, verdict, plan, explanation)
+  POST /methods/fvg       -> FVG Analysis (map of FVG / inverse FVG / order block / CISD + tested numbers)
 """
 from fastapi import FastAPI
 
-from models import IndicatorRequest, ScreenRequest, AnalyzeRequest, FibonacciRequest
+from models import IndicatorRequest, ScreenRequest, AnalyzeRequest, FibonacciRequest, FvgRequest
 from indicators import engine
 from fundamentals.service import get_fundamentals
 from screener.service import run_screen
 from strategies.service import analyze as run_analysis
 from strategies.personas import list_strategies
-from methods import fibonacci_analysis
+from methods import fibonacci_analysis, fvg_analysis
 
 app = FastAPI(title="EaseTrading Analysis Service", version="2.0.0")
 
@@ -71,3 +72,9 @@ def fibonacci(req: FibonacciRequest):
         [c.model_dump() for c in req.candles], req.timeframe,
         [c.model_dump() for c in req.higherCandles], req.higherTimeframe,
         req.anchors, req.symbol)
+
+
+@app.post("/methods/fvg")
+def fvg(req: FvgRequest):
+    """FVG Analysis: active zones near price, latest CISD, recent pressure, measured reliability."""
+    return fvg_analysis.analyze([c.model_dump() for c in req.candles], req.timeframe, req.symbol)

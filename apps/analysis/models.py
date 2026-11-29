@@ -57,3 +57,10 @@ class FibonacciRequest(BaseModel):
     higherTimeframe: Optional[str] = None
     higherCandles: list[Candle] = []
     anchors: Optional[dict] = None
+
+
+class FvgRequest(BaseModel):
+    """FVG Analysis on one timeframe: a map of FVGs, inverse FVGs, order blocks and CISD."""
+    symbol: str = ""
+    timeframe: str = "1h"                # 15m | 30m | 1h | 1d
+    candles: list[Candle]

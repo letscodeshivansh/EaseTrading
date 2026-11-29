@@ -348,3 +348,57 @@ export interface FibAnalysis {
   snapshotAt: string;
   candles: Candle[];
 }
+
+// ---- FVG Analysis (POST /api/methods/fvg/{token}) ----
+
+export type FvgTimeframe = "15m" | "30m" | "1h" | "1d";
+export type ZoneType = "FVG" | "IFVG" | "OB";
+export type Direction = "BULLISH" | "BEARISH";
+
+export interface FvgZone {
+  id: string;
+  type: ZoneType;
+  typeLabel: string;
+  direction: Direction;
+  role: "support" | "resistance";
+  top: number;
+  bottom: number;
+  startTs: string;
+  createdTs: string;
+  ageBars: number;
+  tested: boolean;
+  filledPct: number;
+  status: string;
+  side: "BELOW" | "ABOVE" | "INSIDE";
+  distancePct: number;
+}
+
+export interface FvgEvidenceRow { key: "FVG" | "IFVG" | "OB" | "CISD"; label: string; realWin: number; randomWin: number; netR: number }
+
+export interface FvgAnalysis {
+  method: "FVG";
+  methodName: string;
+  version?: string;
+  error?: string;
+  timeframe: FvgTimeframe;
+  bars: number;
+  lastClose: number;
+  asOf: string;
+  lastBarForming: boolean;
+  atr: number;
+  zones: FvgZone[];
+  counts: { activeFvg: number; activeIfvg: number; activeOb: number; shown: number };
+  position: { inside: string[]; support: FvgZone | null; resistance: FvgZone | null };
+  cisd: { direction: Direction; level: number; ts: string; runStartTs: string; barsAgo: number; swept: boolean; when: string } | null;
+  cisdWatch: { direction: Direction; level: number; runLength: number } | null;
+  pressure: { bullish: number; bearish: number; window: number; lean: "BULLISH" | "BEARISH" | "MIXED" | "NONE"; text: string };
+  headline: { tone: "BULLISH" | "BEARISH" | "NEUTRAL"; title: string; text: string };
+  evidence: { timeframe: string; fillReal: number; fillRandom: number; breakEvenWin: number; rows: FvgEvidenceRow[]; source: string };
+  explanation: { title: string; text: string }[];
+  reliabilityNote: string;
+  // added by the api
+  symbol: string;
+  source: string;
+  snapshotAt: string;
+  candles: Candle[];
+}
