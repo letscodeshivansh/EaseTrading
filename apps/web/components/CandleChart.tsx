@@ -30,12 +30,15 @@ export default function CandleChart({
   showSMA = false,
   showFib = false,
   indicators,
+  real = false,
 }: {
   token: string;
   ltp?: number;
   showSMA?: boolean;
   showFib?: boolean;
   indicators?: Indicators | null;
+  /** Real candles (Groww/Yahoo, 400 days) instead of the broker's demo history. */
+  real?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -66,7 +69,7 @@ export default function CandleChart({
     chartRef.current = chart;
     candleSeriesRef.current = series;
 
-    getCandles(token, "1d", 250)
+    getCandles(token, "1d", real ? 400 : 250, real)
       .then((candles) => {
         const data: CandlestickData[] = candles.map((c) => ({
           time: istDate(c.ts) as Time,
@@ -82,7 +85,7 @@ export default function CandleChart({
 
     return () => chart.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+  }, [token, real]);
 
   // ---- Toggle SMA overlays on/off. ----
   useEffect(() => {

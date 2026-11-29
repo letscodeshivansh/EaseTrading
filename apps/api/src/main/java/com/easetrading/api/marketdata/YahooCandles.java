@@ -1,5 +1,6 @@
 package com.easetrading.api.marketdata;
 
+import com.easetrading.api.broker.BrokerModels.BrokerQuote;
 import com.easetrading.api.common.TtlCache;
 import com.easetrading.api.instrument.Instrument;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -41,6 +42,42 @@ public class YahooCandles {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final ObjectMapper json = new ObjectMapper();
     private final Map<String, TtlCache<List<CandleDto>>> cache = new ConcurrentHashMap<>();
+    private final Map<String, TtlCache<BrokerQuote>> quotes = new ConcurrentHashMap<>();
+
+    /**
+     * Today's quote (price, day change, open/high/low, volume, 52-week range) from the
+     * last 5 daily bars. Cached 1 minute. Yahoo's NSE prices can be a few minutes behind.
+     */
+    public BrokerQuote quote(Instrument inst) {
+        if (quotes.size() > 500) quotes.clear();
+        return quotes.computeIfAbsent(inst.getToken(), k -> new TtlCache<>(Duration.ofMinutes(1)))
+                .get(() -> parseQuote(get(URL + URLEncoder.encode(ticker(inst), StandardCharsets.UTF_8)
+                        + "?interval=1d&range=5d")));
+    }
+
+    static BrokerQuote parseQuote(JsonNode root) {
+        JsonNode r = root.path("chart").path("result").path(0);
+        JsonNode meta = r.path("meta");
+        JsonNode q = r.path("indicators").path("quote").path(0);
+        int n = r.path("timestamp").size();
+        if (n == 0 || !meta.path("regularMarketPrice").isNumber()) {
+            throw new IllegalStateException("Yahoo returned no price");
+        }
+        double price = meta.path("regularMarketPrice").asDouble();
+        Double open = num(q.path("open").path(n - 1));
+        Double prevClose = n >= 2 ? num(q.path("close").path(n - 2)) : num(meta.path("chartPreviousClose"));
+        Double change = prevClose != null ? round(price - prevClose) : null;
+        Double changePct = prevClose != null && prevClose != 0 ? round((price - prevClose) / prevClose * 100) : null;
+        return new BrokerQuote(round(price), change, changePct, open,
+                num(meta.path("regularMarketDayHigh")), num(meta.path("regularMarketDayLow")), prevClose,
+                meta.path("regularMarketVolume").isNumber() ? meta.path("regularMarketVolume").asLong() : null,
+                num(meta.path("fiftyTwoWeekHigh")), num(meta.path("fiftyTwoWeekLow")), null, null, null,
+                meta.path("regularMarketTime").isNumber() ? Instant.ofEpochSecond(meta.path("regularMarketTime").asLong()) : null);
+    }
+
+    private static Double num(JsonNode n) {
+        return n.isNumber() ? round(n.asDouble()) : null;
+    }
 
     public List<CandleDto> candles(Instrument inst, String interval, int days) {
         String key = inst.getToken() + "|" + interval + "|" + days;
@@ -77,12 +114,16 @@ public class YahooCandles {
     private List<CandleDto> fetch(Instrument inst, String interval, int days) {
         String url = URL + URLEncoder.encode(ticker(inst), StandardCharsets.UTF_8)
                 + "?interval=" + yahooInterval(interval) + "&range=" + cappedDays(interval, days) + "d";
+        return parse(get(url), inst.getToken(), interval);
+    }
+
+    private JsonNode get(String url) {
         HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15))
                 .header("User-Agent", "Mozilla/5.0 (EaseTrading chart reader)").GET().build();
         try {
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() != 200) throw new IllegalStateException("Yahoo returned HTTP " + res.statusCode());
-            return parse(json.readTree(res.body()), inst.getToken(), interval);
+            return json.readTree(res.body());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while loading candles");

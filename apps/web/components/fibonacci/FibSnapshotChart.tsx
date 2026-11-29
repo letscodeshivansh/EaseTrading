@@ -295,7 +295,7 @@ export default function FibSnapshotChart({
   const userLines = data.impulse.source === "user";
 
   return (
-    <div className="flex flex-1 flex-col gap-2">
+    <div className="flex flex-col gap-2">
       {/* Toolbar: one quiet line */}
       <div className="flex items-center gap-2 text-xs text-slate-500">
         <span className="min-w-0 truncate">
@@ -331,7 +331,7 @@ export default function FibSnapshotChart({
       )}
 
       {/* Chart + overlay */}
-      <div ref={wrapRef} className={`relative min-h-[380px] flex-1 overflow-hidden rounded-lg border border-slate-800 sm:min-h-[460px] ${pick ? "cursor-crosshair" : ""}`}>
+      <div ref={wrapRef} className={`relative h-[420px] overflow-hidden rounded-lg border border-slate-800 sm:h-[520px] lg:h-[600px] ${pick ? "cursor-crosshair" : ""}`}>
         <div ref={boxRef} className="absolute inset-0 z-0" />
         <div ref={bandRef} className="pointer-events-none absolute left-0 bg-amber-500/10" style={{ display: "none" }} />
         {(["start", "end"] as const).map((which) => {

@@ -28,6 +28,8 @@ export interface Tick {
 // ---- Prompt 2: indicators, fundamentals, screener ----
 
 export interface Indicators {
+  /** Where the candles came from: "Groww" or "Yahoo Finance". */
+  source?: string;
   bars: number;
   lastClose: number;
   trend: string;
@@ -228,6 +230,8 @@ export interface StockDetail {
   tickSize: number | null;
   quote: Quote | null;
   quoteError: string | null;
+  /** Where the price came from: "Groww", "Yahoo Finance", or "Demo" (made-up prices). */
+  quoteSource?: string | null;
 }
 
 /** The user's linked broker account, as the settings page sees it (never the keys). */

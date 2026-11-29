@@ -38,7 +38,10 @@ export default function StockPage() {
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [method, setMethod] = useState<(typeof METHODS)[number]["key"]>("FIBONACCI");
-  const { quotes } = useLiveQuotes(token ? [token] : []);
+  // Real prices come from Groww (live ticks) or Yahoo (no ticks: refreshed every minute).
+  // Demo ticks are ignored whenever the page shows real prices, so they can't mix.
+  const yahoo = stock?.quoteSource === "Yahoo Finance";
+  const { quotes } = useLiveQuotes(token && stock && !yahoo ? [token] : []);
 
   useEffect(() => {
     if (!token) return;
@@ -48,8 +51,15 @@ export default function StockPage() {
     getWatchlist().then((w) => setWatched(w.some((r) => r.token === token))).catch(() => {});
   }, [token]);
 
+  // Yahoo prices: refresh the quote every minute while the page is open.
+  useEffect(() => {
+    if (!token || !yahoo) return;
+    const t = setInterval(() => { getStock(token).then(setStock).catch(() => {}); }, 60_000);
+    return () => clearInterval(t);
+  }, [token, yahoo]);
+
   const q = stock?.quote;
-  const live = quotes[token];
+  const live = yahoo ? undefined : quotes[token];
   const price = live ?? q?.lastPrice ?? null;
   // Recompute the day change against the previous close as live ticks arrive.
   // Prefer the broker's own day_change (unambiguous); fall back to the OHLC close.
@@ -99,6 +109,15 @@ export default function StockPage() {
         {stock?.quoteError && (
           <p className="text-xs text-amber-400">Live quote unavailable: {stock.quoteError}</p>
         )}
+        {stock?.quoteSource && (
+          <p className="text-[11px] text-slate-500">
+            {stock.quoteSource === "Yahoo Finance"
+              ? "Prices from Yahoo Finance (real NSE data, can be a few minutes behind; refreshes every minute)."
+              : stock.quoteSource === "Demo"
+                ? "Demo prices: Yahoo Finance couldn't be reached, so these numbers are made up."
+                : `Prices from ${stock.quoteSource} (live).`}
+          </p>
+        )}
 
         {/* Key stats */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
@@ -118,12 +137,15 @@ export default function StockPage() {
           <Toggle label="Fibonacci" on={showFib} onChange={setShowFib} />
         </div>
         <div className="h-[50vh] overflow-hidden rounded-lg border border-slate-800">
-          {token && <CandleChart token={token} ltp={live} showSMA={showSMA} showFib={showFib} indicators={indicators} />}
+          {token && <CandleChart token={token} ltp={live ?? (yahoo ? q?.lastPrice : undefined)} showSMA={showSMA} showFib={showFib} indicators={indicators} real />}
         </div>
 
         <div className="rounded-lg border border-slate-800">
           <h2 className="border-b border-slate-800 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
             Technical indicators
+            <span className="ml-2 font-normal normal-case tracking-normal text-slate-500">
+              daily{indicators?.source ? ` · ${indicators.source}` : ""}
+            </span>
           </h2>
           <IndicatorPanel data={indicators} />
         </div>

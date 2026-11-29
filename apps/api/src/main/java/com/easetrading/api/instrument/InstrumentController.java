@@ -1,9 +1,9 @@
 package com.easetrading.api.instrument;
 
-import com.easetrading.api.broker.BrokerAdapter;
 import com.easetrading.api.broker.BrokerModels.BrokerQuote;
 import com.easetrading.api.common.ApiException;
 import com.easetrading.api.marketdata.MarketSubscription;
+import com.easetrading.api.method.MethodCandles;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,20 +19,20 @@ import java.util.List;
 public class InstrumentController {
 
     private final InstrumentStore repo;
-    private final BrokerAdapter broker;
     private final MarketSubscription subscription;
+    private final MethodCandles market;
 
-    public InstrumentController(InstrumentStore repo, BrokerAdapter broker, MarketSubscription subscription) {
+    public InstrumentController(InstrumentStore repo, MarketSubscription subscription, MethodCandles market) {
         this.repo = repo;
-        this.broker = broker;
         this.subscription = subscription;
+        this.market = market;
     }
 
     /** Lightweight view returned to the browser (no internal fields). */
     public record InstrumentView(String token, String symbol, String name, String exchange) {}
 
     public record StockDetail(InstrumentView instrument, String isin, Integer lotSize, Double tickSize,
-                              BrokerQuote quote, String quoteError) {}
+                              BrokerQuote quote, String quoteError, String quoteSource) {}
 
     @GetMapping("/search")
     public List<InstrumentView> search(@RequestParam("q") String query) {
@@ -50,14 +50,18 @@ public class InstrumentController {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Unknown instrument: " + token));
         subscription.add(i); // start streaming its price while someone looks at it
 
+        // Real prices: Groww if it answers, else Yahoo (demo mode only falls back to demo prices
+        // if Yahoo can't be reached). quoteSource tells the page which one it got.
         BrokerQuote quote = null;
-        String error = null;
+        String error = null, source = null;
         try {
-            quote = broker.quote(i);
+            MethodCandles.Quote q = market.quote(i);
+            quote = q.quote();
+            source = q.source();
         } catch (Exception e) {
             error = e.getMessage();
         }
-        return new StockDetail(view(i), i.getIsin(), i.getLotSize(), i.getTickSize(), quote, error);
+        return new StockDetail(view(i), i.getIsin(), i.getLotSize(), i.getTickSize(), quote, error, source);
     }
 
     private static InstrumentView view(Instrument i) {

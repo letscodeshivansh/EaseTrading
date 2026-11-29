@@ -28,6 +28,25 @@ class YahooCandlesTest {
     }
 
     @Test
+    void quoteUsesTheLastTwoDailyBars() throws Exception {
+        String body = """
+                {"chart":{"result":[{"meta":{"regularMarketPrice":1123.9,"regularMarketDayHigh":1147.5,
+                 "regularMarketDayLow":1123.05,"regularMarketVolume":7996060,"fiftyTwoWeekHigh":1234.7,
+                 "fiftyTwoWeekLow":933.9,"regularMarketTime":1795773550},
+                 "timestamp":[1795664700,1795751100],
+                 "indicators":{"quote":[{"open":[1139.8,1133.0],"high":[1141,1147.5],"low":[1130,1123.05],
+                 "close":[1136.65,1123.9],"volume":[1,2]}]}}]}}""";
+        var q = YahooCandles.parseQuote(new ObjectMapper().readTree(body));
+        assertEquals(1123.9, q.lastPrice());
+        assertEquals(1136.65, q.close());          // previous close = the bar before today
+        assertEquals(-12.75, q.dayChange());
+        assertEquals(-1.12, q.dayChangePct());
+        assertEquals(1133.0, q.open());
+        assertEquals(1234.7, q.week52High());
+        assertEquals(7996060L, q.volume());
+    }
+
+    @Test
     void parsesBarsAndSkipsGaps() throws Exception {
         String body = """
                 {"chart":{"result":[{"timestamp":[1795750200,1795751100,1795752000],

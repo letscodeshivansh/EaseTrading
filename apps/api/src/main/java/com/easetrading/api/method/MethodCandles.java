@@ -1,5 +1,7 @@
 package com.easetrading.api.method;
 
+import com.easetrading.api.broker.BrokerAdapter;
+import com.easetrading.api.broker.BrokerModels.BrokerQuote;
 import com.easetrading.api.common.ApiException;
 import com.easetrading.api.config.AppProperties;
 import com.easetrading.api.instrument.Instrument;
@@ -22,15 +24,38 @@ import java.util.List;
 public class MethodCandles {
 
     public record Loaded(List<CandleDto> bars, String source) {}
+    public record Quote(BrokerQuote quote, String source) {}
 
     private final CandleService candleService;
     private final YahooCandles yahoo;
     private final AppProperties props;
+    private final BrokerAdapter broker;
 
-    public MethodCandles(CandleService candleService, YahooCandles yahoo, AppProperties props) {
+    public MethodCandles(CandleService candleService, YahooCandles yahoo, AppProperties props, BrokerAdapter broker) {
         this.candleService = candleService;
         this.yahoo = yahoo;
         this.props = props;
+        this.broker = broker;
+    }
+
+    /**
+     * A real quote: the broker's when it is Groww and it answers, otherwise Yahoo.
+     * In demo mode, if Yahoo can't be reached, the demo quote is returned and labelled "Demo".
+     */
+    public Quote quote(Instrument inst) {
+        if (props.getBroker().isGroww()) {
+            try {
+                return new Quote(broker.quote(inst), "Groww");
+            } catch (RuntimeException ignored) {
+                // free plan 403 etc. -> Yahoo below
+            }
+        }
+        try {
+            return new Quote(yahoo.quote(inst), YahooCandles.SOURCE);
+        } catch (RuntimeException e) {
+            if (props.getBroker().isGroww()) throw e;
+            return new Quote(broker.quote(inst), "Demo");
+        }
     }
 
     public Loaded load(Instrument inst, String interval, int days) {

@@ -103,14 +103,13 @@ export default function FibonacciAnalysis({ token }: { token: string }) {
           <div className={`space-y-4 ${loading ? "opacity-60" : ""}`}>
             {notice && <p className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-amber-200">{notice}</p>}
 
-            <div className="grid gap-4 lg:grid-cols-5">
-              <div className="flex min-w-0 flex-col lg:col-span-3">
-                <FibSnapshotChart data={result} anchors={{ start: result.impulse.start, end: result.impulse.end }}
-                  onAnchorsChange={(a) => rerun(a)} onReset={() => rerun(null)} busy={busy} />
-              </div>
-              <div className="min-w-0 lg:col-span-2">
-                <FibVerdict data={result} />
-              </div>
+            {/* Chart: full width, results underneath */}
+            <div className="min-w-0">
+              <FibSnapshotChart data={result} anchors={{ start: result.impulse.start, end: result.impulse.end }}
+                onAnchorsChange={(a) => rerun(a)} onReset={() => rerun(null)} busy={busy} />
+            </div>
+            <div className="min-w-0 border-t border-slate-800/80 pt-5">
+              <FibVerdict data={result} />
             </div>
 
             {/* Plain-English explanation */}

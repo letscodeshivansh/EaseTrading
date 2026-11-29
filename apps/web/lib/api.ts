@@ -68,9 +68,12 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-/** Historical candles for the chart. */
-export function getCandles(token: string, interval = "1d", days = 180) {
-  return getJson<Candle[]>(`/api/candles/${token}?interval=${interval}&days=${days}`);
+/**
+ * Historical candles for the chart. real = true asks for real candles (Groww if it
+ * answers, else Yahoo) instead of the broker's demo history.
+ */
+export function getCandles(token: string, interval = "1d", days = 180, real = false) {
+  return getJson<Candle[]>(`/api/candles/${token}?interval=${interval}&days=${days}${real ? "&real=true" : ""}`);
 }
 
 /** Symbol search for the watchlist add box. */
@@ -79,7 +82,7 @@ export function searchInstruments(q: string) {
 }
 
 /** Technical indicators (RSI, MACD, Bollinger, Fibonacci, S/R) for one instrument. */
-export function getIndicators(token: string, interval = "1d", days = 250) {
+export function getIndicators(token: string, interval = "1d", days = 400) {   // ~280 trading days: enough for SMA 200
   return getJson<Indicators>(`/api/indicators/${token}?interval=${interval}&days=${days}`);
 }
 

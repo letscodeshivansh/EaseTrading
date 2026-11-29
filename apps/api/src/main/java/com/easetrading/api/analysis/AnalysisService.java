@@ -6,13 +6,11 @@ import com.easetrading.api.fundamental.FundamentalService;
 import com.easetrading.api.instrument.Instrument;
 import com.easetrading.api.instrument.InstrumentStore;
 import com.easetrading.api.marketdata.CandleDto;
-import com.easetrading.api.marketdata.CandleService;
+import com.easetrading.api.method.MethodCandles;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,16 +27,16 @@ import java.util.Map;
 public class AnalysisService {
 
     private final InstrumentStore instruments;
-    private final CandleService candleService;
+    private final MethodCandles market;
     private final FundamentalService fundamentalService;
     private final AnalysisClient analysisClient;
     private final AnalysisReportRepository reports;
 
-    public AnalysisService(InstrumentStore instruments, CandleService candleService,
+    public AnalysisService(InstrumentStore instruments, MethodCandles market,
                            FundamentalService fundamentalService, AnalysisClient analysisClient,
                            AnalysisReportRepository reports) {
         this.instruments = instruments;
-        this.candleService = candleService;
+        this.market = market;
         this.fundamentalService = fundamentalService;
         this.analysisClient = analysisClient;
         this.reports = reports;
@@ -48,10 +46,8 @@ public class AnalysisService {
         Instrument inst = instruments.get(token)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Unknown instrument: " + token));
 
-        // 1) Gather inputs.
-        Instant to = Instant.now();
-        Instant from = to.minus(250, ChronoUnit.DAYS);
-        List<CandleDto> candles = candleService.getCandles(token, "1d", from, to);
+        // 1) Gather inputs: real daily candles (Groww if it answers, else Yahoo), ~280 trading days.
+        List<CandleDto> candles = market.load(inst, "1d", 400).bars();
         Map<String, Object> fundamentals = toSnakeCase(fundamentalService.getForToken(token));
 
         // 2) Ask the analyst.

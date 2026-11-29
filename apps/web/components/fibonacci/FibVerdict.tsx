@@ -46,9 +46,11 @@ export default function FibVerdict({ data }: { data: FibAnalysis }) {
   const step = STEP_AT[verdict.status];
 
   return (
-    <div className="divide-y divide-slate-800/80">
+    <div className="space-y-6">
+      {/* Row 1: the verdict + where price is */}
+      <div className="grid gap-6 lg:grid-cols-2">
       {/* Headline */}
-      <div className="pb-5">
+      <div>
         <p className={`flex items-center gap-2 text-xs font-medium ${dir.text}`}>
           <span className={`h-2 w-2 rounded-full ${dir.dot}`} />
           {dir.word}
@@ -59,7 +61,7 @@ export default function FibVerdict({ data }: { data: FibAnalysis }) {
       </div>
 
       {/* Where price is */}
-      <div className="py-5">
+      <div className="lg:border-l lg:border-slate-800/80 lg:pl-6">
         <Label tip={TIPS.retracement}>Where price is</Label>
         <Meter now={rt.now} />
         <p className="mt-2 text-sm text-slate-400">
@@ -68,8 +70,12 @@ export default function FibVerdict({ data }: { data: FibAnalysis }) {
         </p>
       </div>
 
+      </div>
+
+      {/* Row 2: the plan and the checks, side by side on wide screens */}
+      <div className="grid gap-6 border-t border-slate-800/80 pt-5 md:grid-cols-2 md:gap-0 md:divide-x md:divide-slate-800/80">
       {/* Plan */}
-      <div className="py-5">
+      <div className="md:pr-6">
         <Label tip={TIPS.stop}>{plan ? `Plan · ${plan.side === "BUY" ? "buy" : "sell"}` : "Plan"}</Label>
         {plan ? (
           <dl className="space-y-3 text-sm">
@@ -98,6 +104,7 @@ export default function FibVerdict({ data }: { data: FibAnalysis }) {
 
       {/* Checks */}
       <Checks data={data} />
+      </div>
     </div>
   );
 }
@@ -146,7 +153,7 @@ function Meter({ now }: { now: number }) {
 function Checks({ data }: { data: FibAnalysis }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="pt-5">
+    <div className="md:pl-6">
       <div className="flex items-center justify-between">
         <Label tip="Six things that make a Fibonacci setup stronger. More ticks = a better setup, not a sure thing.">
           Checks · {data.score.passed} of {data.score.total}
